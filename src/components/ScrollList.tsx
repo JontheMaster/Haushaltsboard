@@ -39,26 +39,50 @@ export function ScrollList({ className = '', fit, dense, children }: Props) {
     const el = ref.current
     if (!el) return
     let later: ReturnType<typeof setTimeout>
-    const measure = () => setMore(el.scrollHeight - el.scrollTop - el.clientHeight > OVERFLOW_PX)
+    let frame = 0
+    // Überstand immer OHNE den eigenen Hinweis „mehr“ messen: der Hinweis braucht selbst Platz. Zählte er mit,
+    // konnte eine Liste knapp an der Grenze endlos kippen (mit Hinweis zu lang, ohne passt es → Hinweis weg → zu lang …).
+    // Das legte am alten Wand-Tablet im Besuchsmodus die WebView lahm („render process unresponsive“, 6.12.2026).
+    const measure = () => {
+      const hint = el.querySelector<HTMLElement>(':scope > .hb-more')
+      if (hint) hint.style.display = 'none'
+      const over = el.scrollHeight - el.scrollTop - el.clientHeight
+      if (hint) hint.style.display = ''
+      setMore(over > OVERFLOW_PX)
+    }
+    // höchstens einmal pro Bild messen (Scrollen und Änderungen kommen oft in Schüben)
     const check = () => {
-      measure()
-      setTick((t) => t + 1)
-      // nach Gleit-Animationen (Abhaken, Verschieben) noch einmal nachmessen
-      clearTimeout(later)
-      later = setTimeout(measure, 500)
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        measure()
+        if (fit) setTick((t) => t + 1)
+        // nach Gleit-Animationen (Abhaken, Verschieben) noch einmal nachmessen
+        clearTimeout(later)
+        later = setTimeout(measure, 500)
+      })
+    }
+    // eigene Knöpfe („mehr“, „+N weitere“, „Weniger“) lösen kein neues Messen aus
+    const own = (n: Node) => n instanceof HTMLElement && n.dataset.more === '1'
+    const onMutate = (records: MutationRecord[]) => {
+      if (records.every((r) => r.type === 'childList' && [...r.addedNodes, ...r.removedNodes].every(own))) return
+      check()
     }
     check()
     el.addEventListener('scroll', check, { passive: true })
     const ro = new ResizeObserver(check)
     ro.observe(el)
-    const mo = new MutationObserver(check)
+    const mo = new MutationObserver(onMutate)
     mo.observe(el, { childList: true, subtree: true, characterData: true })
     return () => {
       clearTimeout(later)
+      cancelAnimationFrame(frame)
       el.removeEventListener('scroll', check)
       ro.disconnect()
       mo.disconnect()
     }
+    // fit ändert sich für eine Liste nicht
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // fit: alle Einträge zeigen, messen, was nicht ganz passt, ausblenden
