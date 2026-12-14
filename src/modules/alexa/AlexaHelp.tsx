@@ -76,6 +76,15 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
     ],
   },
   {
+    title: 'Ast im Wohnzimmer',
+    intent: 'AstSchalten',
+    hint: 'Gedacht für die Alexa-Routine, die die Steckdose schaltet: Dann wächst unten links an Wand und Handy der kleine Ast mit Lichtern (nach 4 Stunden blendet er sich von selbst aus). Die Steckdose selbst schaltet die Routine, nicht das Board.',
+    examples: [
+      { say: 'der Ast ist an', does: 'Ast erscheint an Wand und Handy' },
+      { say: 'der Ast ist aus', does: 'Ast verschwindet' },
+    ],
+  },
+  {
     title: 'Fernseher',
     intent: 'PlaystationStarten',
     hint: 'Der Fernseher geht an (auch aus dem Standby) und schaltet auf die PlayStation. Die PS4 selbst schaltest du am Controller ein.',
@@ -130,6 +139,7 @@ function AllSamples({ samples }: { samples: string[] }) {
       .replace(/\{artikel\}/g, '[Artikel]')
       .replace(/\{art\}/g, '[Timer]')
       .replace(/\{person\}/g, '[Name]')
+      .replace(/\{zustand\}/g, '[an/aus]')
   return (
     <div className="flex flex-col gap-2">
       <button
