@@ -69,15 +69,26 @@ export async function sendTv(type: TvType, payload?: Record<string, string>): Pr
   return error ? null : (data as string)
 }
 
-/** Stand eines eben geschickten Befehls (aus den letzten 5) */
-export function useTvCommand(id: string | null): { status: 'waiting' | 'delivered' | 'ok' | 'error' | 'expired'; error?: string } | null {
+/**
+ * So lange wartet das Board nach dem Abholen auf die Rückmeldung. Der Launcher meldet sich bei watch_live erst,
+ * wenn der Stream läuft: Joyn offen ca. 5 s, Joyn geschlossen (Normalfall) ca. 37 s (gemessen 14.12.2026).
+ */
+const ACK_WAIT_MS = 60_000
+
+export type TvCommandStatus = 'waiting' | 'delivered' | 'ok' | 'error' | 'expired' | 'timeout'
+
+/** Stand eines eben geschickten Befehls (aus den letzten 5); `waitedS` = Sekunden seit dem Abholen */
+export function useTvCommand(id: string | null): { status: TvCommandStatus; error?: string; waitedS?: number } | null {
   const { commands } = useTv()
-  const now = useNow(5_000).getTime()
+  const now = useNow(1_000).getTime()
   if (!id) return null
   const c = commands.find((x) => x.id === id)
   if (!c) return { status: 'waiting' }
   if (c.acked_at) return c.ok ? { status: 'ok' } : { status: 'error', error: c.error ?? undefined }
-  if (c.delivered_at) return { status: 'delivered' }
+  if (c.delivered_at) {
+    const waited = now - Date.parse(c.delivered_at)
+    return waited > ACK_WAIT_MS ? { status: 'timeout' } : { status: 'delivered', waitedS: Math.max(0, Math.round(waited / 1000)) }
+  }
   return now - Date.parse(c.created_at) > 60_000 ? { status: 'expired' } : { status: 'waiting' }
 }
 
@@ -120,7 +131,7 @@ const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_o
 
 function commandStatus(c: TvCommand, now: number): string {
   if (c.acked_at) return c.ok ? 'hat geklappt' : `Fehler: ${c.error ?? 'unbekannt'}`
-  if (c.delivered_at) return 'vom Fernseher abgeholt'
+  if (c.delivered_at) return now - Date.parse(c.delivered_at) > ACK_WAIT_MS ? 'abgeholt, keine Rückmeldung' : 'vom Fernseher abgeholt'
   return now - Date.parse(c.created_at) > 60_000 ? 'nicht abgeholt (verfallen)' : 'wartet auf den Fernseher'
 }
 

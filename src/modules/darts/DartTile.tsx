@@ -4,7 +4,7 @@ import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { ScrollList } from '../../components/ScrollList'
 import { dayLabel, useNow, useToday } from '../../lib/time'
-import { sendTv, useTvCommand } from '../tv/Playstation'
+import { sendTv, usePlaystationSince, useTvCommand } from '../tv/Playstation'
 import type { TileProps } from '../types'
 import { useEnabledModules } from '../useModules'
 import {
@@ -95,13 +95,18 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
 const startsSoon = (start: string | null, now: Date) =>
   !!start && Date.parse(start) - now.getTime() <= 30 * 60_000 && Date.parse(start) > now.getTime() - 6 * 3600_000
 
-/** „Jetzt schauen“: Fernseher an, Joyn mit dem Sport1-Livestream (Befehl watch_live an den Fernseh-Launcher) */
+/**
+ * „Jetzt schauen“: Fernseher an, Joyn mit dem Sport1-Livestream (Befehl watch_live an den Fernseh-Launcher).
+ * Der Launcher meldet sich erst, wenn der Stream läuft (bei geschlossenem Joyn ca. 37 s), darum zählt der Knopf mit.
+ * Läuft die PS4, holt sie sich per HDMI-CEC den Bildschirm zurück: dann vorher ein Hinweis.
+ */
 function WatchButton({ title, wall }: { title: string; wall?: boolean }) {
   const enabled = useEnabledModules()
+  const psSince = usePlaystationSince()
   const [id, setId] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const cmd = useTvCommand(id)
-  const done = cmd?.status === 'ok' || cmd?.status === 'error' || cmd?.status === 'expired' || failed
+  const done = cmd?.status === 'ok' || cmd?.status === 'error' || cmd?.status === 'expired' || cmd?.status === 'timeout' || failed
   // Rückmeldung 10 s stehen lassen, dann wieder der Knopf
   useEffect(() => {
     if (!done) return
@@ -122,24 +127,32 @@ function WatchButton({ title, wall }: { title: string; wall?: boolean }) {
           ? `Fernseher: ${cmd.error ?? 'Fehler'}`
           : cmd.status === 'expired'
             ? 'Fernseher antwortet nicht'
-            : 'Fernseher startet …'
+            : cmd.status === 'timeout'
+              ? 'Keine Rückmeldung vom Fernseher'
+              : cmd.status === 'delivered'
+                ? `Sport1 startet … ${cmd.waitedS ?? 0} s`
+                : 'Fernseher wird geweckt …'
   return (
-    <Button
-      variant={cmd || failed ? 'ghost' : 'primary'}
-      size={wall ? 'lg' : 'md'}
-      className="hb-dart-watch"
-      icon={<Icon icon={Tv} size={20} />}
-      disabled={!!cmd && !done}
-      onClick={async () => {
-        if (cmd && !done) return
-        setFailed(false)
-        const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
-        if (next) setId(next)
-        else setFailed(true)
-      }}
-    >
-      {label}
-    </Button>
+    <div className="flex shrink-0 flex-col gap-1">
+      <Button
+        variant={cmd || failed ? 'ghost' : 'primary'}
+        size={wall ? 'lg' : 'md'}
+        className="hb-dart-watch"
+        icon={<Icon icon={Tv} size={20} />}
+        disabled={!!cmd && !done}
+        onClick={async () => {
+          if (cmd && !done) return
+          setFailed(false)
+          const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
+          if (next) setId(next)
+          else setFailed(true)
+        }}
+      >
+        {label}
+      </Button>
+      {cmd?.status === 'delivered' && <span className="hb-dart-watch-note">Startet Joyn erst, dauert bis zu einer Minute.</span>}
+      {psSince && !cmd && <span className="hb-dart-watch-note">Die PlayStation ist an und holt sich den Fernseher zurück. Schalte sie vorher aus.</span>}
+    </div>
   )
 }
 

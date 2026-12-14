@@ -22,3 +22,13 @@ Ein ausgeschalteter (Standby-)Fernseher führt meist keine App aus, der Launcher
 - Alexa-Intent `FernseherModus` („es ist Zeit für Playstation“, „Playstation ist an/aus“, „wir spielen Playstation“): setzt den Zustand und legt einen Befehl für den Fernseher ab.
 - Befehlskanal für den Launcher: Tabelle `tv_commands` (id, command, created_at, done_at, result), Edge Function `tv` mit Token `nfc_…`: `GET next` (offene Befehle holen) und `POST done`. Alternativ Supabase Realtime, wenn der Launcher eine Dauerverbindung halten kann. Je nachdem, was der Launcher kann.
 - Ecke an Wand und Handy (`PlaystationCorner`, wie `AstCorner`), blendet sich nach einigen Stunden oder bei „Playstation aus“ aus. Meldet der Launcher den aktiven Eingang zurück, geht der Hinweis auch von selbst aus, wenn der Fernseher aus ist oder auf etwas anderes umschaltet.
+
+## Live schauen (`watch_live`), Stand Launcher 14.12.2026
+
+Angaben vom Fernseh-Launcher (eigenes Repo), damit das Board richtig wartet:
+
+- Payload `{ provider, channel, title }`. Sport1 öffnet `https://www.joyn.de/play/live-tv?channel_id=115` gezielt in der Joyn-App (`de.prosiebensat1digital.seventv`) und landet direkt im Livestream, ohne Login.
+- Bekannte Sender bei `provider: 'joyn'`: sport1, eurosport1, prosieben, sat1, kabeleins, sixx, prosiebenmaxx, sat1gold, kabeleinsdoku, dmax, tlc, welt, zdf, zdfinfo, zdfneo, ard/daserste, tagesschau24, arte, 3sat, redbulltv, nflnetwork, tennischannel (Groß/klein, Leerzeichen und Punkte egal).
+- Dauer bis zum Bild: Joyn läuft schon ca. 5 s, Joyn geschlossen (Normalfall) ca. 37 s. Der Launcher schickt `ack` erst, wenn der Stream läuft. Das Board wartet nach dem Abholen bis 60 s (`ACK_WAIT_MS` in `src/modules/tv/Playstation.tsx`), zählt am Knopf die Sekunden mit („Sport1 startet … 12 s“) und zeigt danach „Keine Rückmeldung vom Fernseher“.
+- Fehler (ok: false): unbekannter Sender → Joyn öffnet den Live-Bereich mit Hinweis „<Sender> auswählen“; anderer Anbieter → „unbekannter Anbieter“; Joyn fehlt → „Joyn nicht installiert“; unbekannter Befehl → „unbekannter Befehl“. Das Board zeigt den Text als „Fernseher: …“.
+- Offen: Ist die PS4 an, holt sie sich per HDMI-CEC den Bildschirm zurück, sobald Joyn startet. Im Launcher noch nicht gelöst. Das Board zeigt unter „Jetzt schauen“ den Hinweis, die PlayStation vorher auszuschalten.
