@@ -1,66 +1,124 @@
-/* PlayStation-Hinweis unten rechts (src/modules/tv/Playstation.tsx), Gegenstück zum Ast unten links */
+/* PlayStation läuft: kleiner gezeichneter Controller unten links, an der Stelle des Asts (src/modules/tv/Playstation.tsx).
+   Wie der Ast: wächst herein, verschwindet sanft, nur ganz leise Dauerbewegung (Leuchtleiste). */
 .hb-ps {
   position: fixed;
-  right: var(--space-4);
-  bottom: var(--space-4);
+  left: 0;
+  bottom: 0;
   z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-lift);
+  width: 112px;
+  height: 112px;
   pointer-events: none;
-  animation: hb-ps-in var(--dur-calm) var(--ease-spring) both;
+  transform-origin: 0 100%;
+  animation: hb-ps-grow var(--dur-calm) var(--ease-spring) both;
+}
+/* Handy: sitzt auf der Reiterleiste */
+.hb-ps.is-phone {
+  width: 68px;
+  height: 68px;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+}
+.hb-ps.is-leaving {
+  animation: hb-ps-leave 600ms var(--ease-out) both;
+}
+.hb-ps svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* einmal kurz rütteln, wenn er da ist (wie ein vibrierender Controller) */
+  animation: hb-ps-rumble 700ms var(--ease-out) 900ms both;
+  transform-origin: 50% 80%;
+}
+.hb-ps-body path:first-child {
+  fill: var(--surface-raised);
+  stroke: var(--ink-muted);
+  stroke-width: 2.4;
+  stroke-linejoin: round;
 }
 .hb-ps-pad {
-  display: inline-grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent);
+  fill: var(--surface-sunken);
+  stroke: var(--line);
+  stroke-width: 1.2;
 }
-.hb-ps-pad svg {
-  animation: hb-ps-wiggle 900ms var(--ease-out) 400ms both;
+.hb-ps-stick {
+  fill: var(--surface-sunken);
+  stroke: var(--ink-muted);
+  stroke-width: 1.6;
 }
-.hb-ps-text {
-  display: flex;
-  flex-direction: column;
-  font-size: 13px;
-  line-height: 17px;
-  color: var(--ink-muted);
+.hb-ps-dpad {
+  fill: var(--ink-muted);
 }
-.hb-ps-text b {
-  color: var(--ink);
-  font-size: 14px;
+.hb-ps-buttons .is-triangle {
+  fill: none;
+  stroke: var(--sage-400);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
 }
-.hb-ps.is-phone .hb-ps-pad {
-  width: 30px;
-  height: 30px;
+.hb-ps-buttons .is-circle {
+  fill: none;
+  stroke: var(--coral-400);
+  stroke-width: 1.4;
 }
-@keyframes hb-ps-in {
+.hb-ps-buttons .is-cross {
+  fill: none;
+  stroke: var(--blue-400);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+.hb-ps-buttons .is-square {
+  fill: none;
+  stroke: var(--berry-400);
+  stroke-width: 1.4;
+}
+.hb-ps-light {
+  fill: var(--blue-400);
+  filter: drop-shadow(0 0 4px var(--blue-400)) drop-shadow(0 0 2px var(--blue-200));
+  animation: hb-ps-glow 3.2s ease-in-out infinite;
+}
+@keyframes hb-ps-grow {
   from {
+    transform: scale(0.2) rotate(-12deg);
     opacity: 0;
-    transform: translateY(16px) scale(0.9);
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
-@keyframes hb-ps-wiggle {
-  25% {
-    transform: rotate(-12deg);
+@keyframes hb-ps-leave {
+  to {
+    transform: scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes hb-ps-rumble {
+  20% {
+    transform: translateX(-1.5px) rotate(-1.5deg);
+  }
+  40% {
+    transform: translateX(1.5px) rotate(1.5deg);
+  }
+  60% {
+    transform: translateX(-1px) rotate(-1deg);
+  }
+  80% {
+    transform: translateX(1px) rotate(0.5deg);
+  }
+}
+/* ganz leises Glimmen (erlaubte Dauerschleife: kaum sichtbar) */
+@keyframes hb-ps-glow {
+  0%,
+  100% {
+    opacity: 1;
   }
   50% {
-    transform: rotate(10deg);
-  }
-  75% {
-    transform: rotate(-6deg);
+    opacity: 0.65;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .hb-ps,
-  .hb-ps-pad svg {
+  .hb-ps.is-leaving,
+  .hb-ps svg,
+  .hb-ps-light {
     animation: none;
   }
 }

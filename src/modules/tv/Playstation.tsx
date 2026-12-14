@@ -101,28 +101,60 @@ export function usePlaystationSince(): string | null {
   return now - Date.parse(tv.playstation_since) < MAX_ON_HOURS * 3600_000 ? tv.playstation_since : null
 }
 
-/** Kleiner Hinweis unten rechts an Wand und Handy, solange die PlayStation läuft (wie der Ast unten links) */
+/**
+ * Kleiner gezeichneter PS4-Controller unten links an Wand und Handy, solange die PlayStation läuft (Wunsch Jonathan
+ * 14.12.2026: wie der Ast, an derselben Stelle; PlayStation geht vor, der Ast wartet so lange). Wächst herein, rüttelt
+ * einmal, die Leuchtleiste glimmt ganz leise. Ohne Text (Wunsch Jonathan), die Uhrzeit steht nur im Vorlese-Text.
+ */
 export function PlaystationCorner({ variant }: { variant: 'wall' | 'phone' }) {
   const since = usePlaystationSince()
+  // nach dem Ausschalten noch kurz da, damit er ausblenden kann
+  const [shown, setShown] = useState<string | null>(since)
+  useEffect(() => {
+    if (since) return setShown(since)
+    const t = setTimeout(() => setShown(null), 600)
+    return () => clearTimeout(t)
+  }, [since])
+  // Handy: erst über der Reiterleiste anfangen (wie der Ast)
   const [bottom, setBottom] = useState<number | undefined>(undefined)
   useLayoutEffect(() => {
-    if (variant !== 'phone' || !since) return
+    if (variant !== 'phone' || !shown) return
     const bar = document.querySelector('.hb-tabbar')
-    const measure = () => setBottom(bar ? bar.getBoundingClientRect().height + 8 : undefined)
+    const measure = () => setBottom(bar ? bar.getBoundingClientRect().height : undefined)
     measure()
     addEventListener('resize', measure)
     return () => removeEventListener('resize', measure)
-  }, [variant, since])
-  if (!since) return null
+  }, [variant, shown])
+  if (!shown) return null
   return (
-    <div className={`hb-ps is-${variant}`} style={bottom !== undefined ? { bottom } : undefined} role="status">
-      <span className="hb-ps-pad" aria-hidden="true">
-        <Icon icon={Gamepad2} size={variant === 'wall' ? 22 : 18} />
-      </span>
-      <span className="hb-ps-text">
-        <b>PlayStation</b>
-        <span>läuft seit {berlinHHMM(since)}</span>
-      </span>
+    <div
+      className={`hb-ps is-${variant} ${since ? '' : 'is-leaving'}`}
+      style={bottom !== undefined ? { bottom } : undefined}
+      role="status"
+      aria-label={`PlayStation läuft seit ${berlinHHMM(shown)}`}
+    >
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <g className="hb-ps-body">
+          {/* Gehäuse mit zwei Griffen */}
+          <path d="M18 66 C 20 54, 32 50, 43 52 L 77 52 C 88 50, 100 54, 102 66 L 109 94 C 111 106, 99 113, 90 104 L 82 94 L 38 94 L 30 104 C 21 113, 9 106, 11 94 Z" />
+          {/* Touchpad */}
+          <rect x="46" y="57" width="28" height="15" rx="3" className="hb-ps-pad" />
+          {/* Sticks */}
+          <circle cx="44" cy="83" r="6.5" className="hb-ps-stick" />
+          <circle cx="76" cy="83" r="6.5" className="hb-ps-stick" />
+          {/* Steuerkreuz */}
+          <path d="M26 64 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 z" className="hb-ps-dpad" />
+        </g>
+        {/* Tasten in den bekannten Farben */}
+        <g className="hb-ps-buttons">
+          <path d="M92 60.5 l3.2 5.4 h-6.4 z" className="is-triangle" />
+          <circle cx="98.5" cy="70" r="3" className="is-circle" />
+          <path d="M89.6 76.6 l4.8 4.8 M94.4 76.6 l-4.8 4.8" className="is-cross" />
+          <rect x="82.6" y="67.2" width="5.6" height="5.6" rx="0.6" className="is-square" />
+        </g>
+        {/* Leuchtleiste oben, glimmt leise */}
+        <rect x="46" y="48.5" width="28" height="3.6" rx="1.8" className="hb-ps-light" />
+      </svg>
     </div>
   )
 }

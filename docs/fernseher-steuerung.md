@@ -21,7 +21,7 @@ Ein ausgeschalteter (Standby-)Fernseher führt meist keine App aus, der Launcher
 - Modul `fernseher` (Alle Funktionen, an/aus), Zustand in `modules.config` {mode: 'playstation' | null, at}.
 - Alexa-Intent `FernseherModus` („es ist Zeit für Playstation“, „Playstation ist an/aus“, „wir spielen Playstation“): setzt den Zustand und legt einen Befehl für den Fernseher ab.
 - Befehlskanal für den Launcher: Tabelle `tv_commands` (id, command, created_at, done_at, result), Edge Function `tv` mit Token `nfc_…`: `GET next` (offene Befehle holen) und `POST done`. Alternativ Supabase Realtime, wenn der Launcher eine Dauerverbindung halten kann. Je nachdem, was der Launcher kann.
-- Ecke an Wand und Handy (`PlaystationCorner`, wie `AstCorner`), blendet sich nach einigen Stunden oder bei „Playstation aus“ aus. Meldet der Launcher den aktiven Eingang zurück, geht der Hinweis auch von selbst aus, wenn der Fernseher aus ist oder auf etwas anderes umschaltet.
+- Ecke an Wand und Handy (`PlaystationCorner`, gezeichneter PS4-Controller unten links an der Stelle des Asts, ohne Text; die PlayStation geht vor, der Ast ist solange ausgeblendet), blendet sich nach einigen Stunden oder bei „Playstation aus“ aus. Meldet der Launcher den aktiven Eingang zurück, geht der Hinweis auch von selbst aus, wenn der Fernseher aus ist oder auf etwas anderes umschaltet.
 
 ## Live schauen (`watch_live`), Stand Launcher 14.12.2026
 

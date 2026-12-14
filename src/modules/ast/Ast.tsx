@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { PageHeader } from '../../components/PageHeader'
 import { useNow } from '../../lib/time'
+import { usePlaystationSince } from '../tv/Playstation'
 import { setModuleConfig, useEnabledModules, useModuleConfig } from '../useModules'
 
 // Der Ast im Wohnzimmer (Tapo-Steckdose, Wunsch Jonathan 21.10.2026). Tapo lässt sich nicht abfragen (keine offizielle
@@ -31,7 +32,10 @@ const TWIGS = [
 
 /** Kleiner gezeichneter Ast mit Lichtern unten links in der Ecke, nur solange er an ist; wächst herein, verschwindet sanft */
 export function AstCorner({ variant }: { variant: 'wall' | 'phone' }) {
-  const on = useAstOn()
+  // PlayStation geht vor (Wunsch Jonathan 14.12.2026): solange sie läuft, sitzt dort der Controller, der Ast wartet
+  const astOn = useAstOn()
+  const playstation = usePlaystationSince()
+  const on = astOn && !playstation
   // nach dem Ausschalten noch kurz da, damit er ausblenden kann
   const [shown, setShown] = useState(on)
   useEffect(() => {
