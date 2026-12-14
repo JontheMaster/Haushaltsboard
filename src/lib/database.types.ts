@@ -753,6 +753,12 @@ export type Database = {
         Update: { played?: boolean; played_on?: string | null; rating?: 'gut' | 'naja' | null; note?: string | null }
         Relationships: [Rel<'dominion_games_created_by_fkey', 'created_by', 'members'>]
       }
+      darts_days: {
+        Row: { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: Json; fetched_at: string }
+        Insert: { id: string; day: string; title: string; venue?: string | null; description?: string | null; sessions?: Json }
+        Update: { sessions?: Json }
+        Relationships: []
+      }
       massage_log: {
         Row: { id: string; member: string; delta: number; note: string | null; created_by: string | null; source: string; created_at: string }
         Insert: { member: string; delta: number; note?: string | null; created_by?: string | null; source?: string }

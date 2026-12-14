@@ -1,0 +1,167 @@
+/* Dart (src/modules/darts/DartTile.tsx): Spielplan der Session, Dartscheibe mit Pfeil, Paarungen erscheinen nacheinander */
+.hb-dart {
+  gap: var(--space-3);
+}
+.hb-dart-board {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.hb-dart-board svg {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+}
+.hb-db-ring1 {
+  fill: var(--ink);
+}
+.hb-db-ring2 {
+  fill: var(--accent-soft);
+}
+.hb-db-bull {
+  fill: var(--accent);
+}
+.hb-db-dart line {
+  stroke: var(--ink-muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.hb-db-dart path {
+  fill: var(--accent);
+}
+/* Pfeil fliegt einmal von rechts oben in die Mitte */
+.hb-db-dart {
+  animation: hb-dart-throw 700ms var(--ease-out) 250ms both;
+}
+@keyframes hb-dart-throw {
+  from {
+    opacity: 0;
+    transform: translate(16px, -16px);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-1px, 1px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hb-dart-board svg {
+  animation: hb-dart-hit 260ms var(--ease-out) 820ms both;
+  transform-origin: 50% 50%;
+}
+@keyframes hb-dart-hit {
+  50% {
+    transform: scale(0.94) rotate(-4deg);
+  }
+}
+.hb-dart-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-dart-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hb-dart-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  animation: hb-pulse 1.6s ease-in-out infinite;
+}
+.hb-dart-meta {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-dart-matches {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hb-dart-match {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  animation: hb-rise var(--dur-base) var(--ease-out) both;
+}
+.hb-dart-n {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.hb-dart-players {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.hb-dart-player {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.hb-dart-player.is-loser {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.hb-dart-player.is-winner {
+  font-weight: 700;
+}
+.hb-dart-score {
+  flex: none;
+  min-width: 20px;
+  text-align: right;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.hb-dart-player.is-winner .hb-dart-score {
+  color: var(--accent);
+}
+.is-wall .hb-dart-player {
+  font-size: 16px;
+  line-height: 22px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-db-dart,
+  .hb-dart-board svg,
+  .hb-dart-match,
+  .hb-dart-live-dot {
+    animation: none;
+  }
+}
