@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { berlinDay, berlinHHMM } from '../../lib/time'
+import { berlinDay, berlinHHMM, berlinTime } from '../../lib/time'
 import { supabase } from '../../lib/supabase'
 
 // Dart (Wunsch Jonathan 14.12.2026): Spielplan aus darts_days (füllt die Edge Function `darts` von TheSportsDB).
@@ -52,7 +52,9 @@ export const EVENING_TO = 23
 export const AFTERNOON_FROM = 12
 export const AFTERNOON_TO = 17
 
-const hourOf = (d: Date) => Number(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).format(d))
+// Stunde in Berlin als Zahl. Nicht über Intl mit nur hour: de-DE liefert dann „22 Uhr“, Number() daraus ist NaN,
+// und die Wand-Kachel erschien nie (14.12.2026).
+const hourOf = (d: Date) => Number(berlinTime(d).hh)
 const isWeekend = (day: string) => {
   const [y, m, d] = day.split('-').map(Number)
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
