@@ -79,7 +79,7 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
         }
       />
       {meta && <p className="hb-dart-meta">{meta}</p>}
-      {day.day === today && (live || startsSoon(session.start, now)) && <WatchButton title={`${eventName(day.title)}`} wall={wall} />}
+      {day.day === today && (live || startsSoon(session.start, now)) && <WatchButton title={`${eventName(day.title)}`} />}
       <ScrollList className="min-h-0 flex-1">
         <ol className="hb-dart-matches">
           {session.matches.map((m, i) => (
@@ -100,7 +100,7 @@ const startsSoon = (start: string | null, now: Date) =>
  * Der Launcher meldet sich erst, wenn der Stream läuft (bei geschlossenem Joyn ca. 37 s), darum zählt der Knopf mit.
  * Läuft die PS4, holt sie sich per HDMI-CEC den Bildschirm zurück: dann vorher ein Hinweis.
  */
-function WatchButton({ title, wall }: { title: string; wall?: boolean }) {
+function WatchButton({ title }: { title: string }) {
   const enabled = useEnabledModules()
   const psSince = usePlaystationSince()
   const [id, setId] = useState<string | null>(null)
@@ -135,10 +135,9 @@ function WatchButton({ title, wall }: { title: string; wall?: boolean }) {
   return (
     <div className="flex shrink-0 flex-col gap-1">
       <Button
-        variant={cmd || failed ? 'ghost' : 'primary'}
-        size={wall ? 'lg' : 'md'}
+        variant={cmd || failed ? 'ghost' : 'default'}
         className="hb-dart-watch"
-        icon={<Icon icon={Tv} size={20} />}
+        icon={<Icon icon={Tv} size={16} />}
         disabled={!!cmd && !done}
         onClick={async () => {
           if (cmd && !done) return

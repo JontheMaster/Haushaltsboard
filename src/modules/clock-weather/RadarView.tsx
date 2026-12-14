@@ -203,10 +203,16 @@ export function RadarView({ radar, still, wall }: { radar: Radar; still: boolean
     const ctx = small.getContext('2d')
     const out = canvas.current?.getContext('2d')
     if (!ctx || !out) return
-    const i = Math.floor(p)
-    const t = p - i
-    const a = radar.frames[Math.min(i, radar.frames.length - 1)]
-    const b = radar.frames[Math.min(i + 1, radar.frames.length - 1)]
+    // Stelle immer in die vorhandenen Bilder klemmen (beim Wechsel der Radardaten oder vor dem Start war p kurz
+    // außerhalb bzw. NaN: das warf in der Animationsschleife und das Radar blieb stehen, 14.12.2026)
+    const last = radar.frames.length - 1
+    if (last < 0) return
+    const q = Number.isFinite(p) ? Math.min(Math.max(p, 0), last) : radar.nowIndex
+    const i = Math.floor(q)
+    const t = q - i
+    const a = radar.frames[Math.min(i, last)]
+    const b = radar.frames[Math.min(i + 1, last)]
+    if (!a || !b) return
     const img = ctx.createImageData(radar.width, radar.height)
     for (let k = 0; k < a.length; k++) {
       const l = Math.round(a[k] + (b[k] - a[k]) * t)

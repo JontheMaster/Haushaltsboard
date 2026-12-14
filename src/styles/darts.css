@@ -165,10 +165,21 @@
     animation: none;
   }
 }
-/* „Jetzt schauen“ (Fernseher: Joyn / Sport1) */
+/* „Jetzt schauen“ (Fernseher: Joyn / Sport1): bewusst klein und ruhig (Wunsch Jonathan 14.12.2026), kein Akzent */
 .hb-dart-watch {
   align-self: flex-start;
   flex-shrink: 0;
+  gap: var(--space-1);
+  position: relative;
+  height: 36px;
+  padding: 0 var(--space-3);
+  font-size: 14px;
+}
+/* sieht 36 px hoch aus, Tippfläche bleibt 44 px (DESIGN.md) */
+.hb-dart-watch::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 
 /* Hinweis unter „Jetzt schauen“ (Joyn startet langsam, PlayStation holt sich den Bildschirm) */
