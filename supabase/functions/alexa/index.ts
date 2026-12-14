@@ -359,6 +359,20 @@ async function massageStatus(slots: Record<string, Slot> | undefined): Promise<R
   return speak(`${parts.join(', ')}.`)
 }
 
+// ───────── Fernseher (PlayStation-Modus, 14.12.2026) ─────────
+
+/** Befehl für den Fernseh-Launcher ablegen (holt ihn per Long-Polling über die Function `tv`); antwortet sofort */
+async function tvCommand(type: 'playstation' | 'power_on'): Promise<Response> {
+  const { data: mod } = await db.from('modules').select('enabled').eq('id', 'fernseher').maybeSingle()
+  if (mod && !mod.enabled) return speak('Die Fernseher-Steuerung ist im Board ausgeschaltet.')
+  const { error } = await db.rpc('tv_request', { p_type: type, p_source: 'alexa' })
+  if (error) {
+    console.error(error)
+    return speak('Den Fernseher konnte ich gerade nicht erreichen.')
+  }
+  return speak(type === 'playstation' ? 'Okay, PlayStation kommt. Viel Spaß!' : 'Okay, der Fernseher geht an.')
+}
+
 // ───────── Handler ─────────
 
 Deno.serve(async (req) => {
@@ -411,6 +425,10 @@ Deno.serve(async (req) => {
         return await bookMassage(r.intent.slots, -1)
       case 'MassagenStand':
         return await massageStatus(r.intent.slots)
+      case 'PlaystationStarten':
+        return await tvCommand('playstation')
+      case 'FernseherAn':
+        return await tvCommand('power_on')
       case 'AMAZON.HelpIntent':
         return speak(
           'Sag einfach, was ansteht, zum Beispiel: wir müssen morgen den Müll rausbringen. Oder was fehlt: wir brauchen Milch. Oder frag: was steht heute an?',

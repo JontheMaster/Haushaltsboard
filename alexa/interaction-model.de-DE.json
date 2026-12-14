@@ -272,6 +272,40 @@
           ]
         },
         {
+          "name": "PlaystationStarten",
+          "slots": [],
+          "samples": [
+            "es ist zeit für playstation",
+            "zeit für playstation",
+            "es ist playstation zeit",
+            "playstation zeit",
+            "wir spielen playstation",
+            "ich spiele playstation",
+            "ich will playstation spielen",
+            "wir wollen playstation spielen",
+            "mach die playstation an",
+            "schalte auf playstation",
+            "fernseher auf playstation",
+            "stell den fernseher auf playstation",
+            "playstation starten",
+            "starte die playstation",
+            "zocken",
+            "zeit zum zocken"
+          ]
+        },
+        {
+          "name": "FernseherAn",
+          "slots": [],
+          "samples": [
+            "mach den fernseher an",
+            "schalte den fernseher ein",
+            "schalte den fernseher an",
+            "fernseher an",
+            "den fernseher einschalten",
+            "mach mal den fernseher an"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
           "samples": [
             "was kann ich sagen",

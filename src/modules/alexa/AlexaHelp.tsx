@@ -13,7 +13,9 @@ const lm = model.interactionModel.languageModel as { invocationName: string; int
 const samplesOf = (intent: string) =>
   intent === 'MassageGewonnen'
     ? ['MassageGewonnen', 'MassageEinloesen', 'MassagenStand'].flatMap((n) => lm.intents.find((i) => i.name === n)?.samples ?? [])
-    : (lm.intents.find((i) => i.name === intent)?.samples ?? [])
+    : intent === 'PlaystationStarten'
+      ? ['PlaystationStarten', 'FernseherAn'].flatMap((n) => lm.intents.find((i) => i.name === n)?.samples ?? [])
+      : (lm.intents.find((i) => i.name === intent)?.samples ?? [])
 const timerTypes = lm.types?.find((t) => t.name === 'TIMER_ART')?.values ?? []
 
 // Immer „Alexa, sag unserem Haushalt, …“ davor (Aufrufname des Skills, Entscheidung Jonathan 7.10.2026; mit Alexa+ geht der Skill nicht, siehe CLAUDE.md); danach geht fast jede natürliche Formulierung
@@ -71,6 +73,15 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
       { say: 'Leviona hat eine Massage gewonnen', does: 'Leviona bekommt eine Massage gut' },
       { say: 'Jonathan hat eine Massage eingelöst', does: 'Eine Massage von Jonathan abziehen' },
       { say: 'wie viele Massagen haben wir gut', does: 'Stand für beide' },
+    ],
+  },
+  {
+    title: 'Fernseher',
+    intent: 'PlaystationStarten',
+    hint: 'Der Fernseher geht an (auch aus dem Standby) und schaltet auf die PlayStation. Die PS4 selbst schaltest du am Controller ein.',
+    examples: [
+      { say: 'es ist Zeit für Playstation', does: 'Fernseher an, HDMI der PS4' },
+      { say: 'mach den Fernseher an', does: 'Nur den Fernseher einschalten' },
     ],
   },
 ]

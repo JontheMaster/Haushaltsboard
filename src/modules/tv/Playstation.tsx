@@ -1,0 +1,162 @@
+import { Gamepad2, Power, Tv } from 'lucide-react'
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react'
+import { Button } from '../../components/Button'
+import { Icon } from '../../components/Icon'
+import { PageHeader } from '../../components/PageHeader'
+import { supabase } from '../../lib/supabase'
+import { berlinHHMM, useNow } from '../../lib/time'
+import { useEnabledModules } from '../useModules'
+
+// PlayStation-Modus (Wunsch Jonathan 14.12.2026, docs/fernseher-steuerung.md): Board legt Befehle ab (RPC tv_request),
+// der Fernseh-Launcher holt sie über die Edge Function `tv` und meldet den Stand zurück (tv_state, Realtime).
+
+type TvState = { playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string }
+type TvCommand = {
+  id: string
+  type: string
+  created_at: string
+  delivered_at: string | null
+  acked_at: string | null
+  ok: boolean | null
+  error: string | null
+}
+
+/** PS4-Anzeige höchstens so lange, falls der Fernseher das Ausschalten nicht meldet */
+const MAX_ON_HOURS = 8
+
+let state: { tv: TvState | null; commands: TvCommand[] } = { tv: null, commands: [] }
+const listeners = new Set<() => void>()
+let started = false
+
+function load() {
+  Promise.all([
+    supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at').eq('id', 1).maybeSingle(),
+    supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error').order('created_at', { ascending: false }).limit(5),
+  ]).then(([s, c]) => {
+    state = { tv: (s.data as TvState | null) ?? null, commands: (c.data as TvCommand[] | null) ?? [] }
+    listeners.forEach((l) => l())
+  })
+}
+
+function start() {
+  if (started) return
+  started = true
+  load()
+  supabase
+    .channel('tv-state')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_state' }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'tv_commands' }, load)
+    .subscribe()
+}
+
+function useTv() {
+  useEffect(start, [])
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    () => state,
+  )
+}
+
+/** Läuft die PlayStation gerade? (Modul an, Stand „on“, nicht älter als MAX_ON_HOURS) */
+export function usePlaystationSince(): string | null {
+  const enabled = useEnabledModules()
+  const { tv } = useTv()
+  const now = useNow(60_000).getTime()
+  if (!enabled?.has('fernseher') || tv?.playstation !== 'on' || !tv.playstation_since) return null
+  return now - Date.parse(tv.playstation_since) < MAX_ON_HOURS * 3600_000 ? tv.playstation_since : null
+}
+
+/** Kleiner Hinweis unten rechts an Wand und Handy, solange die PlayStation läuft (wie der Ast unten links) */
+export function PlaystationCorner({ variant }: { variant: 'wall' | 'phone' }) {
+  const since = usePlaystationSince()
+  const [bottom, setBottom] = useState<number | undefined>(undefined)
+  useLayoutEffect(() => {
+    if (variant !== 'phone' || !since) return
+    const bar = document.querySelector('.hb-tabbar')
+    const measure = () => setBottom(bar ? bar.getBoundingClientRect().height + 8 : undefined)
+    measure()
+    addEventListener('resize', measure)
+    return () => removeEventListener('resize', measure)
+  }, [variant, since])
+  if (!since) return null
+  return (
+    <div className={`hb-ps is-${variant}`} style={bottom !== undefined ? { bottom } : undefined} role="status">
+      <span className="hb-ps-pad" aria-hidden="true">
+        <Icon icon={Gamepad2} size={variant === 'wall' ? 22 : 18} />
+      </span>
+      <span className="hb-ps-text">
+        <b>PlayStation</b>
+        <span>läuft seit {berlinHHMM(since)}</span>
+      </span>
+    </div>
+  )
+}
+
+const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_on: 'Fernseher an' }
+
+function commandStatus(c: TvCommand, now: number): string {
+  if (c.acked_at) return c.ok ? 'hat geklappt' : `Fehler: ${c.error ?? 'unbekannt'}`
+  if (c.delivered_at) return 'vom Fernseher abgeholt'
+  return now - Date.parse(c.created_at) > 60_000 ? 'nicht abgeholt (verfallen)' : 'wartet auf den Fernseher'
+}
+
+/** Alle Funktionen → Fernseher: Knöpfe, Stand und letzte Befehle */
+export function TvSettings({ onBack }: { onBack: () => void }) {
+  const { tv, commands } = useTv()
+  const since = usePlaystationSince()
+  const now = useNow(5_000).getTime()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  const send = async (type: 'playstation' | 'power_on') => {
+    setBusy(true)
+    const { error } = await supabase.rpc('tv_request', { p_type: type, p_source: 'app' })
+    setBusy(false)
+    setMessage(error ? 'Hat nicht geklappt.' : type === 'playstation' ? 'Unterwegs zum Fernseher.' : 'Fernseher wird eingeschaltet.')
+    load()
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Fernseher" onBack={onBack} />
+      <section className="hb-tile hb-tile-static gap-3">
+        <p className="text-body text-ink">
+          {since ? (
+            <>
+              PlayStation läuft seit <b>{berlinHHMM(since)}</b>.
+            </>
+          ) : (
+            'PlayStation ist aus.'
+          )}
+          {tv?.updated_at ? <span className="text-ink-muted"> Stand vom Fernseher: {berlinHHMM(tv.updated_at)}</span> : null}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" icon={<Icon icon={Gamepad2} size={20} />} disabled={busy} onClick={() => send('playstation')}>
+            Starte PlayStation
+          </Button>
+          <Button variant="ghost" icon={<Icon icon={Power} size={20} />} disabled={busy} onClick={() => send('power_on')}>
+            Schalte Fernseher ein
+          </Button>
+        </div>
+        {message && <p className="text-label text-ink-muted">{message}</p>}
+        <p className="text-label text-ink-muted">
+          Der Fernseher geht an und schaltet auf die PlayStation. Die PS4 selbst schaltest du am Controller ein. Per Alexa: „Alexa, sag unserem Haushalt, es ist
+          Zeit für Playstation“. Solange sie läuft, steht unten rechts an Wand und Handy ein kleiner Hinweis.
+        </p>
+      </section>
+      {commands.length > 0 && (
+        <section className="hb-tile hb-tile-static gap-2">
+          <h3 className="flex items-center gap-2 font-semibold text-ink">
+            <Icon icon={Tv} size={18} /> Letzte Befehle
+          </h3>
+          {commands.map((c) => (
+            <p key={c.id} className="text-label text-ink">
+              {berlinHHMM(c.created_at)} · {TYPE_LABEL[c.type] ?? c.type} · <span className="text-ink-muted">{commandStatus(c, now)}</span>
+            </p>
+          ))}
+        </section>
+      )}
+    </div>
+  )
+}

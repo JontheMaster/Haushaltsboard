@@ -1,4 +1,5 @@
 import {
+  Gamepad2,
   Crown,
   HandHeart,
   TreeDeciduous,
@@ -35,6 +36,7 @@ import { FilmHeader } from './movies/FilmHeader'
 import { AstSettings } from './ast/Ast'
 import { MassagesTile } from './massages/MassagesTile'
 import { DartPhoneTile, DartWallTile, useDartShow } from './darts/DartTile'
+import { TvSettings } from './tv/Playstation'
 import { DominionHeader, DominionSettings, DominionTile } from './dominion/DominionTile'
 import { FilmSettings } from './movies/FilmSettings'
 import { FilmsTile } from './movies/FilmsTile'
@@ -259,6 +261,16 @@ export const MODULES: ModuleDef[] = [
     phoneTiles: [{ id: 'merkliste', title: 'Filme', description: 'Zuletzt gesehen und neu auf der Merkliste', icon: Clapperboard, Tile: FilmsTile }],
   },
   // Ast im Wohnzimmer (Tapo, Zustand per Alexa-Routine): kleiner Zweig unten links an Wand und Handy (AstCorner), solange er an ist
+  // Fernseher (14.12.2026, docs/fernseher-steuerung.md): PlayStation-Modus über den Fernseh-Launcher, Hinweis unten rechts (PlaystationCorner)
+  {
+    id: 'fernseher',
+    title: 'Fernseher',
+    description: 'PlayStation per Alexa oder Knopf: Fernseher an und auf die PS4, Hinweis solange sie läuft',
+    icon: Gamepad2,
+    phase: 8,
+    sizes: [],
+    Settings: TvSettings,
+  },
   // Dart (14.12.2026): PDC-Spielplan von TheSportsDB; an der Wand vorn auf dem Stapel Todos/Einkauf (abends, Sa/So auch nachmittags), am Handy als Kachel
   {
     id: 'dart',

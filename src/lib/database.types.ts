@@ -753,6 +753,30 @@ export type Database = {
         Update: { played?: boolean; played_on?: string | null; rating?: 'gut' | 'naja' | null; note?: string | null }
         Relationships: [Rel<'dominion_games_created_by_fkey', 'created_by', 'members'>]
       }
+      tv_state: {
+        Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string }
+        Insert: { id?: number }
+        Update: { playstation?: string | null }
+        Relationships: []
+      }
+      tv_commands: {
+        Row: {
+          id: string
+          type: string
+          created_at: string
+          expires_at: string
+          delivered_at: string | null
+          acked_at: string | null
+          ok: boolean | null
+          error: string | null
+          state: Json
+          created_by: string | null
+          source: string
+        }
+        Insert: { type: string }
+        Update: { acked_at?: string | null }
+        Relationships: []
+      }
       darts_days: {
         Row: { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: Json; fetched_at: string }
         Insert: { id: string; day: string; title: string; venue?: string | null; description?: string | null; sessions?: Json }
@@ -804,6 +828,8 @@ export type Database = {
     Views: { [_ in never]: never }
     Functions: {
       // Filme: Sterne eintragen, ohne die Bewertung der anderen Person zu überschreiben (0 = nicht mitgeschaut)
+      // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
+      tv_request: { Args: { p_type: string; p_source?: string }; Returns: string }
       movie_rate: { Args: { p_watched: string; p_member: string; p_stars: number }; Returns: undefined }
       // Wochenrückblick (Mo–So), ohne Datum die laufende Woche
       week_recap: { Args: { p_week_start?: string }; Returns: Json }

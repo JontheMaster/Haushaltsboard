@@ -1,4 +1,17 @@
-import { Wallet, CalendarRange, House, LayoutGrid, ListChecks, Plus, Settings2, ShoppingCart, Sparkles, TrainFront, UtensilsCrossed, type LucideIcon } from 'lucide-react'
+import {
+  Wallet,
+  CalendarRange,
+  House,
+  LayoutGrid,
+  ListChecks,
+  Plus,
+  Settings2,
+  ShoppingCart,
+  Sparkles,
+  TrainFront,
+  UtensilsCrossed,
+  type LucideIcon,
+} from 'lucide-react'
 import { CookMode } from '../modules/meals/CookMode'
 import { Celebration } from '../components/Celebration'
 import { WeekRecap } from '../modules/recap/WeekRecap'
@@ -36,6 +49,7 @@ import { useSettings } from '../lib/settings'
 import { FilmsPage } from '../modules/movies/FilmsPage'
 import { takeFilmsLink, useOpenFilms } from '../modules/movies/movieStore'
 import { AstCorner } from '../modules/ast/Ast'
+import { PlaystationCorner } from '../modules/tv/Playstation'
 
 type Tab = 'start' | 'woche' | 'todos' | 'einkauf' | 'essen' | 'finanzen'
 
@@ -199,28 +213,28 @@ export function Phone({ weather }: { weather: Weather | null }) {
             <FilmsPage key={page.at} variant="phone" onBack={() => setPage(null)} showToast={showToast} openId={page.id} />
           ) : (
             <>
-          {tab === 'start' && (
-            <StartTab
-              onEdit={() => {
-                setPage({ kind: 'layout' })
-                window.scrollTo({ top: 0 })
-              }}
-            />
-          )}
-          {tab === 'woche' && <WeekView variant="phone" />}
-          {tab === 'todos' && (
-            <>
-              {enabled?.has('putzplan') && (
-                <Button icon={<Icon icon={Sparkles} size={20} />} onClick={() => setPage({ kind: 'putzplan' })}>
-                  Putzplan bearbeiten
-                </Button>
+              {tab === 'start' && (
+                <StartTab
+                  onEdit={() => {
+                    setPage({ kind: 'layout' })
+                    window.scrollTo({ top: 0 })
+                  }}
+                />
               )}
-              <TodosDetail />
-            </>
-          )}
-          {tab === 'einkauf' && <ShoppingTile size="m" delay={0} />}
-          {tab === 'essen' && <MealsTab showToast={showToast} />}
-          {tab === 'finanzen' && <FinanceTab showToast={showToast} />}
+              {tab === 'woche' && <WeekView variant="phone" />}
+              {tab === 'todos' && (
+                <>
+                  {enabled?.has('putzplan') && (
+                    <Button icon={<Icon icon={Sparkles} size={20} />} onClick={() => setPage({ kind: 'putzplan' })}>
+                      Putzplan bearbeiten
+                    </Button>
+                  )}
+                  <TodosDetail />
+                </>
+              )}
+              {tab === 'einkauf' && <ShoppingTile size="m" delay={0} />}
+              {tab === 'essen' && <MealsTab showToast={showToast} />}
+              {tab === 'finanzen' && <FinanceTab showToast={showToast} />}
             </>
           )}
         </main>
@@ -249,6 +263,7 @@ export function Phone({ weather }: { weather: Weather | null }) {
         {sheet && <TodoSheet todo={sheet.todo} onClose={() => setSheet(null)} onSaved={showToast} />}
         {toast && <Toast key={toast.id} message={toast.message} action={toast.action} onDone={hideToast} />}
         <AstCorner variant="phone" />
+        <PlaystationCorner variant="phone" />
         <CookMode />
         <Celebration />
         <WeekRecap />
