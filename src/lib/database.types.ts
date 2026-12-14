@@ -770,6 +770,7 @@ export type Database = {
           ok: boolean | null
           error: string | null
           state: Json
+          payload: Json
           created_by: string | null
           source: string
         }
@@ -829,7 +830,7 @@ export type Database = {
     Functions: {
       // Filme: Sterne eintragen, ohne die Bewertung der anderen Person zu überschreiben (0 = nicht mitgeschaut)
       // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
-      tv_request: { Args: { p_type: string; p_source?: string }; Returns: string }
+      tv_request: { Args: { p_type: string; p_source?: string; p_payload?: Json }; Returns: string }
       movie_rate: { Args: { p_watched: string; p_member: string; p_stars: number }; Returns: undefined }
       // Wochenrückblick (Mo–So), ohne Datum die laufende Woche
       week_recap: { Args: { p_week_start?: string }; Returns: Json }

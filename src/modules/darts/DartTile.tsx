@@ -1,7 +1,12 @@
-import type { ReactNode } from 'react'
+import { Tv } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Button } from '../../components/Button'
+import { Icon } from '../../components/Icon'
 import { ScrollList } from '../../components/ScrollList'
 import { dayLabel, useNow, useToday } from '../../lib/time'
+import { sendTv, useTvCommand } from '../tv/Playstation'
 import type { TileProps } from '../types'
+import { useEnabledModules } from '../useModules'
 import {
   eventName,
   isLive,
@@ -74,6 +79,7 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
         }
       />
       {meta && <p className="hb-dart-meta">{meta}</p>}
+      {day.day === today && (live || startsSoon(session.start, now)) && <WatchButton title={`${eventName(day.title)}`} wall={wall} />}
       <ScrollList className="min-h-0 flex-1">
         <ol className="hb-dart-matches">
           {session.matches.map((m, i) => (
@@ -82,6 +88,58 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
         </ol>
       </ScrollList>
     </section>
+  )
+}
+
+/** Knopf erst ab 30 Min vor Beginn */
+const startsSoon = (start: string | null, now: Date) =>
+  !!start && Date.parse(start) - now.getTime() <= 30 * 60_000 && Date.parse(start) > now.getTime() - 6 * 3600_000
+
+/** „Jetzt schauen“: Fernseher an, Joyn mit dem Sport1-Livestream (Befehl watch_live an den Fernseh-Launcher) */
+function WatchButton({ title, wall }: { title: string; wall?: boolean }) {
+  const enabled = useEnabledModules()
+  const [id, setId] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  const cmd = useTvCommand(id)
+  const done = cmd?.status === 'ok' || cmd?.status === 'error' || cmd?.status === 'expired' || failed
+  // Rückmeldung 10 s stehen lassen, dann wieder der Knopf
+  useEffect(() => {
+    if (!done) return
+    const t = setTimeout(() => {
+      setId(null)
+      setFailed(false)
+    }, 10_000)
+    return () => clearTimeout(t)
+  }, [done])
+  if (!enabled?.has('fernseher')) return null
+  const label = failed
+    ? 'Hat nicht geklappt'
+    : !cmd
+      ? 'Jetzt schauen'
+      : cmd.status === 'ok'
+        ? 'Läuft auf dem Fernseher'
+        : cmd.status === 'error'
+          ? `Fernseher: ${cmd.error ?? 'Fehler'}`
+          : cmd.status === 'expired'
+            ? 'Fernseher antwortet nicht'
+            : 'Fernseher startet …'
+  return (
+    <Button
+      variant={cmd || failed ? 'ghost' : 'primary'}
+      size={wall ? 'lg' : 'md'}
+      className="hb-dart-watch"
+      icon={<Icon icon={Tv} size={20} />}
+      disabled={!!cmd && !done}
+      onClick={async () => {
+        if (cmd && !done) return
+        setFailed(false)
+        const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
+        if (next) setId(next)
+        else setFailed(true)
+      }}
+    >
+      {label}
+    </Button>
   )
 }
 

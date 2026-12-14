@@ -165,3 +165,8 @@
     animation: none;
   }
 }
+/* „Jetzt schauen“ (Fernseher: Joyn / Sport1) */
+.hb-dart-watch {
+  align-self: flex-start;
+  flex-shrink: 0;
+}

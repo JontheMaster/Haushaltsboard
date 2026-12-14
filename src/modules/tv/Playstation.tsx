@@ -21,6 +21,8 @@ type TvCommand = {
   error: string | null
 }
 
+export type TvType = 'playstation' | 'power_on' | 'watch_live'
+
 /** PS4-Anzeige höchstens so lange, falls der Fernseher das Ausschalten nicht meldet */
 const MAX_ON_HOURS = 8
 
@@ -60,6 +62,25 @@ function useTv() {
   )
 }
 
+/** Befehl an den Fernseher schicken (RPC tv_request); liefert die id oder null bei Fehler */
+export async function sendTv(type: TvType, payload?: Record<string, string>): Promise<string | null> {
+  const { data, error } = await supabase.rpc('tv_request', { p_type: type, p_source: 'app', ...(payload ? { p_payload: payload } : {}) })
+  load()
+  return error ? null : (data as string)
+}
+
+/** Stand eines eben geschickten Befehls (aus den letzten 5) */
+export function useTvCommand(id: string | null): { status: 'waiting' | 'delivered' | 'ok' | 'error' | 'expired'; error?: string } | null {
+  const { commands } = useTv()
+  const now = useNow(5_000).getTime()
+  if (!id) return null
+  const c = commands.find((x) => x.id === id)
+  if (!c) return { status: 'waiting' }
+  if (c.acked_at) return c.ok ? { status: 'ok' } : { status: 'error', error: c.error ?? undefined }
+  if (c.delivered_at) return { status: 'delivered' }
+  return now - Date.parse(c.created_at) > 60_000 ? { status: 'expired' } : { status: 'waiting' }
+}
+
 /** Läuft die PlayStation gerade? (Modul an, Stand „on“, nicht älter als MAX_ON_HOURS) */
 export function usePlaystationSince(): string | null {
   const enabled = useEnabledModules()
@@ -95,7 +116,7 @@ export function PlaystationCorner({ variant }: { variant: 'wall' | 'phone' }) {
   )
 }
 
-const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_on: 'Fernseher an' }
+const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_on: 'Fernseher an', watch_live: 'Live schauen' }
 
 function commandStatus(c: TvCommand, now: number): string {
   if (c.acked_at) return c.ok ? 'hat geklappt' : `Fehler: ${c.error ?? 'unbekannt'}`
@@ -112,10 +133,9 @@ export function TvSettings({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState<string | null>(null)
   const send = async (type: 'playstation' | 'power_on') => {
     setBusy(true)
-    const { error } = await supabase.rpc('tv_request', { p_type: type, p_source: 'app' })
+    const id = await sendTv(type)
     setBusy(false)
-    setMessage(error ? 'Hat nicht geklappt.' : type === 'playstation' ? 'Unterwegs zum Fernseher.' : 'Fernseher wird eingeschaltet.')
-    load()
+    setMessage(!id ? 'Hat nicht geklappt.' : type === 'playstation' ? 'Unterwegs zum Fernseher.' : 'Fernseher wird eingeschaltet.')
   }
   return (
     <div className="flex flex-col gap-4">

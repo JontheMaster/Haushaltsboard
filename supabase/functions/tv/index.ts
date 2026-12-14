@@ -1,7 +1,8 @@
 // Fernseh-Launcher (PlayStation-Modus, Wunsch Jonathan 14.12.2026, docs/fernseher-steuerung.md).
 // Der Launcher fragt mit seinem Kurzbefehl-Token (Authorization: Bearer nfc_…) und bekommt immer HTTP 200 mit JSON (401 bei ungültigem Token):
 //   POST { action: 'next' }  → Long-Polling: wartet bis zu 25 s auf einen offenen Befehl, liefert ihn genau einmal aus
-//                              { ok, command: { id, type, created_at, expires_at } | null }
+//                              { ok, command: { id, type, created_at, expires_at, payload } | null }
+//                              type playstation | power_on | watch_live (payload { provider: 'joyn', channel: 'sport1', title }), sonst payload null
 //   POST { action: 'ack', id, ok, state?, error? } → Rückmeldung zum Befehl speichern, Stand übernehmen
 //   POST { action: 'state', state: { playstation, screen, foreground? } } → aktueller Stand (PS4 an/aus, auch per Controller)
 // Befehle legen App-Knopf und Alexa über die RPC tv_request an (verfallen nach 60 s, nie doppelt offen).
@@ -69,8 +70,8 @@ async function next() {
   const until = Date.now() + WAIT_MS
   while (true) {
     const { data } = await db.rpc('tv_claim_command')
-    const c = (data as { id: string; type: string; created_at: string; expires_at: string }[] | null)?.[0]
-    if (c) return { ok: true, command: { id: c.id, type: c.type, created_at: c.created_at, expires_at: c.expires_at } }
+    const c = (data as { id: string; type: string; created_at: string; expires_at: string; payload: unknown }[] | null)?.[0]
+    if (c) return { ok: true, command: { id: c.id, type: c.type, created_at: c.created_at, expires_at: c.expires_at, payload: c.payload ?? null } }
     if (Date.now() + STEP_MS > until) return { ok: true, command: null }
     await sleep(STEP_MS)
   }
