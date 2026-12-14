@@ -78,3 +78,12 @@ Jeder Moment ist einzeln an- und abschaltbar und wählt Raum und Szene aus einer
 - Tapo läuft über Kurzbefehle und NFC (Stufe A) oder über Alexa-Routinen.
 - Was am Board schaltbar sein soll, besser mit Hue-Steckdosen lösen.
 - Später prüfen: Unterstützt eine neuere Tapo-Steckdose Matter und gibt es dann einen offiziellen Weg zur Steuerung, kann das Modul sie aufnehmen.
+
+## Stand 14.12.2026 (Plan gezeigt, Jonathan: erst mal nicht bauen)
+
+Geräte: 3 Tapo-Steckdosen (eine davon vermutlich der Ast), 1 Hue-Birne im Wohnzimmer. Offen: Hue Bridge vorhanden oder nur Bluetooth (ohne Bridge keine Remote-API), Tapo-Modelle.
+
+Geprüft:
+- Hue: OAuth2 nur noch über `/v2/oauth2` (V1 seit 2020 abgekündigt, developers.meethue.com/new-hue-api). Die Remote-Anleitung liegt hinter dem Hue-Entwickler-Login, beim Bau mit Jonathans Konto lesen.
+- Tapo: keine offizielle Entwickler-Schnittstelle gefunden; IFTTT laut Dritten seit 1.8.2026 abgeschaltet.
+- Vorschlag für Tapo am Board (offiziell, ohne Tapo-Login): Board meldet sich als Alexa-Smart-Home-Skill mit virtuellen Schaltern, Alexa-Routinen schalten die Steckdosen. Zustand nur „zuletzt geschaltet“ (wie beim Ast).
