@@ -407,6 +407,37 @@
   color: var(--tl-ink);
   font-variant-numeric: tabular-nums;
 }
+/* Zu viel Ganztägiges: „+N ganztägig“ als letzte Zeile, Antippen zeigt alle als Liste über dem Plan */
+.hb-tl-more {
+  --tl-soft: var(--surface-sunken);
+  --tl-bar: var(--ink-muted);
+  justify-content: center;
+  width: 100%;
+  border: 0;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hb-tl-more::before {
+  display: none;
+}
+.hb-tl-allday-all {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-lift);
+  animation: hb-fade-in var(--dur-fast) var(--ease-out) both;
+}
 .hb-tl-allday {
   display: flex;
   align-items: center;
@@ -1429,6 +1460,20 @@ button.hb-module-open:active {
   padding: var(--space-2) var(--space-1);
 }
 
+/* Zweite Zeile unter dem Todo-Titel: Erinnerung und „seit …“ */
+.hb-task-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-3);
+  margin-top: 1px;
+  font-size: 13px;
+  line-height: 18px;
+}
+.hb-task-sub .hb-task-meta,
+.hb-task-sub .hb-task-remind {
+  font-size: 13px;
+}
 /* Erinnerung an einem Todo: Glocke und Uhrzeit, ruhig in Akzentfarbe */
 .hb-task-remind {
   display: inline-flex;

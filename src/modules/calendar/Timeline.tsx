@@ -66,8 +66,7 @@ function layout(events: CalendarEvent[], day: string): Placed[] {
   return out
 }
 
-const tone = (e: CalendarEvent) =>
-  e.color === 'blue' ? 'hb-person-a' : e.color === 'berry' ? 'hb-person-b' : e.color ? `hb-cal-${e.color}` : 'hb-person-open'
+const tone = (e: CalendarEvent) => (e.color === 'blue' ? 'hb-person-a' : e.color === 'berry' ? 'hb-person-b' : e.color ? `hb-cal-${e.color}` : 'hb-person-open')
 
 const berlinHHMMOf = (iso: string) => {
   const { hh, mm } = berlinTime(new Date(iso))
@@ -77,17 +76,17 @@ const berlinHHMMOf = (iso: string) => {
 const hhmm = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
 
 const ALLDAY_SLOT_PX = 30
+/** Höchstens so viele Zeilen für Ganztägiges, sonst bleibt fürs Stundenraster kaum Platz (14.12.2026); der Rest steckt hinter „+N“ */
+const MAX_ALLDAY_ROWS = 2
+const allDayRows = (n: number) => Math.min(n, MAX_ALLDAY_ROWS)
 
 /** Stundenbeschriftung links (eigene Spalte, passt zu DayTimeline mit gleichem Bereich und gleichen Slots) */
 export function TimeLabels({ range, allDaySlots = 0, hourPx }: { range: HourRange; allDaySlots?: number; hourPx?: number }) {
   const span = range.to - range.from
   return (
     <div className={`flex flex-col gap-1 ${hourPx ? '' : 'min-h-0 flex-1'}`} aria-hidden="true">
-      {allDaySlots > 0 && <div style={{ height: `${allDaySlots * ALLDAY_SLOT_PX - 4}px` }} />}
-      <div
-        className={`hb-tl-labels ${hourPx ? '' : 'min-h-0 flex-1'}`}
-        style={hourPx ? { height: `${span * hourPx}px` } : undefined}
-      >
+      {allDaySlots > 0 && <div style={{ height: `${allDayRows(allDaySlots) * ALLDAY_SLOT_PX - 4}px` }} />}
+      <div className={`hb-tl-labels ${hourPx ? '' : 'min-h-0 flex-1'}`} style={hourPx ? { height: `${span * hourPx}px` } : undefined}>
         {Array.from({ length: span + 1 }, (_, i) => (
           <span key={i} style={{ top: `${(i / span) * 100}%` }}>
             {String(range.from + i).padStart(2, '0')}:00
@@ -127,32 +126,44 @@ export function DayTimeline({ day, events, range, allDaySlots, hourPx, onTapEven
     events.filter((e) => !e.shift),
     day,
   )
+  const rows = allDayRows(allDaySlots ?? allDay.length)
+  // passen nicht alle in die Zeilen: die letzte Zeile wird „+N ganztägig“, Antippen klappt alle über dem Plan auf
+  const visible = allDay.length > rows ? allDay.slice(0, rows - 1) : allDay
+  const hidden = allDay.length - visible.length
+  const [openAll, setOpenAll] = useState(false)
   const nowMin = day === today ? minutesOn(now.toISOString(), day) : null
   // Antippen nur bei Einträgen, die etwas öffnen können (z. B. geplante Essen)
   const tapFor = (e: CalendarEvent) => (onTapEvent && e.calendar === 'essen' ? () => onTapEvent(e.id) : undefined)
+  const allDayChip = (e: CalendarEvent) =>
+    e.shift ? (
+      <AllDay
+        key={e.id}
+        title={[e.shift.free ? 'frei' : shiftName(e), shiftTime(e, day)].filter(Boolean).join(' ')}
+        icon={shiftIcon(e.shift.icon)}
+        className={`hb-tl-allday is-shift ${tone(e)}`}
+      />
+    ) : (
+      <AllDay key={e.id} title={e.title} className={`hb-tl-allday ${tone(e)}`} onTap={tapFor(e)} />
+    )
 
   return (
     <div className={`flex flex-col gap-1 ${hourPx ? '' : 'min-h-0 flex-1'}`}>
-      {(allDaySlots ?? allDay.length) > 0 && (
-        <div className="flex flex-col gap-1" style={{ height: `${(allDaySlots ?? allDay.length) * ALLDAY_SLOT_PX - 4}px` }}>
-          {allDay.map((e) =>
-            e.shift ? (
-              <AllDay
-                key={e.id}
-                title={[e.shift.free ? 'frei' : shiftName(e), shiftTime(e, day)].filter(Boolean).join(' ')}
-                icon={shiftIcon(e.shift.icon)}
-                className={`hb-tl-allday is-shift ${tone(e)}`}
-              />
-            ) : (
-              <AllDay key={e.id} title={e.title} className={`hb-tl-allday ${tone(e)}`} onTap={tapFor(e)} />
-            ),
+      {rows > 0 && (
+        <div className="relative flex flex-col gap-1" style={{ height: `${rows * ALLDAY_SLOT_PX - 4}px` }}>
+          {visible.map((e) => allDayChip(e))}
+          {hidden > 0 && (
+            <button type="button" className="hb-tl-allday hb-tl-more" aria-expanded={openAll} onClick={() => setOpenAll(!openAll)}>
+              +{hidden} ganztägig
+            </button>
+          )}
+          {openAll && (
+            <div className="hb-tl-allday-all" role="dialog" aria-label="Ganztägig" onClick={() => setOpenAll(false)}>
+              {allDay.map((e) => allDayChip(e))}
+            </div>
           )}
         </div>
       )}
-      <div
-        className={`hb-tl-day ${hourPx ? '' : 'min-h-0 flex-1'}`}
-        style={hourPx ? { height: `${(range.to - range.from) * hourPx}px` } : undefined}
-      >
+      <div className={`hb-tl-day ${hourPx ? '' : 'min-h-0 flex-1'}`} style={hourPx ? { height: `${(range.to - range.from) * hourPx}px` } : undefined}>
         {Array.from({ length: range.to - range.from + 1 }, (_, i) => (
           <div key={i} className="hb-tl-hour" style={{ top: `${(i / (range.to - range.from)) * 100}%` }} />
         ))}
@@ -160,7 +171,12 @@ export function DayTimeline({ day, events, range, allDaySlots, hourPx, onTapEven
           const top = Math.max(0, pct(minutesOn(b.start, day)))
           const bottom = Math.min(100, pct(minutesOn(b.end, day)))
           return (
-            <div key={b.id} className="hb-tl-band" style={{ top: `${top}%`, height: `${Math.max(bottom - top, 2)}%` }} title={`${berlinHHMMOf(b.start)} ${b.title}`}>
+            <div
+              key={b.id}
+              className="hb-tl-band"
+              style={{ top: `${top}%`, height: `${Math.max(bottom - top, 2)}%` }}
+              title={`${berlinHHMMOf(b.start)} ${b.title}`}
+            >
               <Icon icon={UtensilsCrossed} size={13} label="Essen" />
               <span className="min-w-0 truncate">
                 <span className="hb-tl-band-time">{berlinHHMMOf(b.start)} </span>
@@ -221,15 +237,7 @@ export function useCalendarMode(key: string): ['list' | 'plan', (m: 'list' | 'pl
 }
 
 /** Umschalter „Liste | Zeitplan“; kompakt (Handy) mit Symbolen statt Wörtern */
-export function ModeSwitch({
-  mode,
-  onChange,
-  compact,
-}: {
-  mode: 'list' | 'plan'
-  onChange: (m: 'list' | 'plan') => void
-  compact?: boolean
-}) {
+export function ModeSwitch({ mode, onChange, compact }: { mode: 'list' | 'plan'; onChange: (m: 'list' | 'plan') => void; compact?: boolean }) {
   return (
     <div className="hb-seg" role="group" aria-label="Darstellung">
       <button

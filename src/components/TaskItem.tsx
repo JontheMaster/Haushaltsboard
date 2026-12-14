@@ -27,9 +27,7 @@ type Props = {
 }
 
 export function TaskItem({ label, detail, done, person, meta, showUndo, compact, onToggle, onOpen, chore, choreIconName, remind, urgent }: Props) {
-  const classes = ['hb-task', done && 'is-done', person && person !== 'open' && `hb-person-${person}`, compact && 'hb-compact']
-    .filter(Boolean)
-    .join(' ')
+  const classes = ['hb-task', done && 'is-done', person && person !== 'open' && `hb-person-${person}`, compact && 'hb-compact'].filter(Boolean).join(' ')
 
   return (
     <div className={classes}>
@@ -57,7 +55,17 @@ export function TaskItem({ label, detail, done, person, meta, showUndo, compact,
       >
         <span className="hb-task-text">
           {chore ? (
-            <WithIcon icon={<Icon icon={choreIcon(choreIconName).icon} size={compact ? 16 : 18} label={`Putzplan: ${choreIcon(choreIconName).label}`} className="hb-chore-icon" />} text={label} />
+            <WithIcon
+              icon={
+                <Icon
+                  icon={choreIcon(choreIconName).icon}
+                  size={compact ? 16 : 18}
+                  label={`Putzplan: ${choreIcon(choreIconName).label}`}
+                  className="hb-chore-icon"
+                />
+              }
+              text={label}
+            />
           ) : urgent && !done ? (
             <WithIcon icon={<Icon icon={CircleAlert} size={compact ? 16 : 18} label="Dringend" className="hb-urgent-icon" />} text={label} />
           ) : (
@@ -65,14 +73,19 @@ export function TaskItem({ label, detail, done, person, meta, showUndo, compact,
           )}
           {detail && <span className="text-ink-muted"> · {detail}</span>}
         </span>
+        {/* Uhrzeit und „seit …“ in einer zweiten Zeile, damit der Titel (mit Dringend-Symbol) die volle Breite hat (14.12.2026) */}
+        {!done && (remind || meta) && (
+          <span className="hb-task-sub">
+            {remind && (
+              <span className="hb-task-remind" aria-label={`Erinnerung um ${remind}`}>
+                <Icon icon={Bell} size={13} />
+                {remind}
+              </span>
+            )}
+            {meta && <span className="hb-task-meta">{meta}</span>}
+          </span>
+        )}
       </span>
-      {remind && !done && (
-        <span className="hb-task-remind" aria-label={`Erinnerung um ${remind}`}>
-          <Icon icon={Bell} size={14} />
-          {remind}
-        </span>
-      )}
-      {meta && !done && <span className="hb-task-meta">{meta}</span>}
       {done && showUndo && (
         <button type="button" className="hb-undo" onClick={() => onToggle(false)}>
           <Icon icon={Undo2} size={16} />
