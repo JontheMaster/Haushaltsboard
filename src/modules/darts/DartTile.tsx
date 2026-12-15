@@ -1,6 +1,5 @@
-import { Tv } from 'lucide-react'
+import { Check, Tv } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { ScrollList } from '../../components/ScrollList'
 import { dayLabel, useNow, useToday } from '../../lib/time'
@@ -10,16 +9,17 @@ import { useEnabledModules } from '../useModules'
 import {
   eventName,
   isLive,
+  matchTimes,
   nextSession,
   roundName,
   sessionLabel,
-  sessionStart,
   useDarts,
   venueName,
   wallSession,
   type CurrentSession,
   type DartMatch,
 } from './dartsStore'
+import { Flag } from './Flag'
 
 /** Ob die Dart-Kachel an der Wand gerade vorn im Stapel liegt (Abend ab 16 Uhr, Sa/So auch nachmittags) */
 export function useDartShow(): boolean {
@@ -54,11 +54,15 @@ export function DartPhoneTile({ delay }: TileProps) {
 
 function DartCard({ current, now, delay, wall }: { current: CurrentSession; now: Date; delay: number; wall?: boolean }) {
   const today = useToday()
+  const { flags } = useDarts()
   const { day, session } = current
   const live = isLive(session, now)
-  const start = sessionStart(session)
   const when = day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
-  const meta = [roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
+  const sub = [when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
+  const times = matchTimes(session, day.description)
+  // das Spiel, das gerade läuft: erstes ohne Ergebnis
+  const nowIndex = live ? session.matches.findIndex((m) => m.home_score === null) : -1
+  const canWatch = day.day === today && (live || startsSoon(session.start, now))
   return (
     <section className={`hb-tile hb-dart ${wall ? 'is-wall' : ''}`} style={{ animationDelay: `${delay}ms` }} aria-label="Dart">
       <DartHead
@@ -71,19 +75,15 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
                 Live
               </span>
             ) : null}
-            <span>
-              {when}
-              {start ? ` · ab ${start}` : ''}
-            </span>
+            <span className="truncate">{sub}</span>
           </>
         }
+        action={canWatch ? <WatchPill title={eventName(day.title)} /> : null}
       />
-      {meta && <p className="hb-dart-meta">{meta}</p>}
-      {day.day === today && (live || startsSoon(session.start, now)) && <WatchButton title={`${eventName(day.title)}`} />}
       <ScrollList className="min-h-0 flex-1">
         <ol className="hb-dart-matches">
           {session.matches.map((m, i) => (
-            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} />
+            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} time={times[i]} isNow={i === nowIndex} flags={flags} />
           ))}
         </ol>
       </ScrollList>
@@ -96,79 +96,98 @@ const startsSoon = (start: string | null, now: Date) =>
   !!start && Date.parse(start) - now.getTime() <= 30 * 60_000 && Date.parse(start) > now.getTime() - 6 * 3600_000
 
 /**
- * „Jetzt schauen“: Fernseher an, Joyn mit dem Sport1-Livestream (Befehl watch_live an den Fernseh-Launcher).
- * Der Launcher meldet sich erst, wenn der Stream läuft (bei geschlossenem Joyn ca. 37 s), darum zählt der Knopf mit.
- * Läuft die PS4, holt sie sich per HDMI-CEC den Bildschirm zurück: dann vorher ein Hinweis.
+ * „Schauen“ oben rechts in der Kachel (15.12.2026, Wunsch Jonathan: wenig Platz, schick): Fernseher an, Joyn mit dem
+ * Sport1-Livestream (Befehl watch_live). Der Launcher meldet sich erst, wenn der Stream läuft (ca. 37 s), darum zählt die Pille mit.
+ * Läuft die PS4, holt sie sich per HDMI-CEC den Bildschirm zurück: dann ein Hinweis statt des Befehls.
  */
-function WatchButton({ title }: { title: string }) {
+function WatchPill({ title }: { title: string }) {
   const enabled = useEnabledModules()
   const psSince = usePlaystationSince()
   const [id, setId] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  const [psWarn, setPsWarn] = useState(false)
   const cmd = useTvCommand(id)
-  const done = cmd?.status === 'ok' || cmd?.status === 'error' || cmd?.status === 'expired' || cmd?.status === 'timeout' || failed
+  const ok = cmd?.status === 'ok'
+  const bad = failed || cmd?.status === 'error' || cmd?.status === 'expired' || cmd?.status === 'timeout'
+  const done = ok || bad
   // Rückmeldung 10 s stehen lassen, dann wieder der Knopf
   useEffect(() => {
-    if (!done) return
+    if (!done && !psWarn) return
     const t = setTimeout(() => {
       setId(null)
       setFailed(false)
+      setPsWarn(false)
     }, 10_000)
     return () => clearTimeout(t)
-  }, [done])
+  }, [done, psWarn])
   if (!enabled?.has('fernseher')) return null
-  const label = failed
-    ? 'Hat nicht geklappt'
-    : !cmd
-      ? 'Jetzt schauen'
-      : cmd.status === 'ok'
-        ? 'Läuft auf dem Fernseher'
-        : cmd.status === 'error'
-          ? `Fernseher: ${cmd.error ?? 'Fehler'}`
-          : cmd.status === 'expired'
-            ? 'Fernseher antwortet nicht'
-            : cmd.status === 'timeout'
-              ? 'Keine Rückmeldung vom Fernseher'
-              : cmd.status === 'delivered'
-                ? `Sport1 startet … ${cmd.waitedS ?? 0} s`
-                : 'Fernseher wird geweckt …'
+  const busy = !!cmd && !done
+  const label = psWarn ? 'Erst PS aus' : ok ? 'Läuft' : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : cmd ? 'Weckt …' : null
+  const hint = psWarn
+    ? 'Die PlayStation ist an und holt sich den Fernseher zurück.'
+    : bad
+      ? cmd?.status === 'error'
+        ? `Fernseher: ${cmd.error ?? 'Fehler'}`
+        : 'Keine Rückmeldung vom Fernseher.'
+      : cmd?.status === 'delivered'
+        ? 'Joyn startet, dauert bis zu einer Minute.'
+        : undefined
   return (
-    <div className="flex shrink-0 flex-col gap-1">
-      <Button
-        variant={cmd || failed ? 'ghost' : 'default'}
-        className="hb-dart-watch"
-        icon={<Icon icon={Tv} size={16} />}
-        disabled={!!cmd && !done}
-        onClick={async () => {
-          if (cmd && !done) return
-          setFailed(false)
-          const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
-          if (next) setId(next)
-          else setFailed(true)
-        }}
-      >
-        {label}
-      </Button>
-      {cmd?.status === 'delivered' && <span className="hb-dart-watch-note">Startet Joyn erst, dauert bis zu einer Minute.</span>}
-      {psSince && !cmd && <span className="hb-dart-watch-note">Die PlayStation ist an und holt sich den Fernseher zurück. Schalte sie vorher aus.</span>}
-    </div>
+    <button
+      type="button"
+      className={`hb-dart-watch ${label ? '' : 'is-idle'} ${busy ? 'is-busy' : ''} ${ok ? 'is-ok' : ''} ${bad || psWarn ? 'is-bad' : ''}`}
+      title={hint}
+      aria-label={hint ? `${label}. ${hint}` : (label ?? 'Schau Sport1 auf dem Fernseher')}
+      disabled={busy}
+      onClick={async () => {
+        if (busy) return
+        if (psSince && !psWarn) return setPsWarn(true)
+        setPsWarn(false)
+        setFailed(false)
+        const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
+        if (next) setId(next)
+        else setFailed(true)
+      }}
+    >
+      <span className="hb-dart-watch-icon">
+        <Icon icon={ok ? Check : Tv} size={label ? 15 : 18} />
+      </span>
+      {label && <span>{label}</span>}
+    </button>
   )
 }
 
-function MatchRow({ m, index }: { m: DartMatch; index: number }) {
+function MatchRow({
+  m,
+  index,
+  time,
+  isNow,
+  flags,
+}: {
+  m: DartMatch
+  index: number
+  time?: { at: string; estimated: boolean }
+  isNow: boolean
+  flags: Record<string, string>
+}) {
   const done = m.home_score !== null && m.away_score !== null
   const homeWins = done && m.home_score! > m.away_score!
   const awayWins = done && m.away_score! > m.home_score!
   return (
-    <li className={`hb-dart-match ${done ? 'is-done' : ''}`} style={{ animationDelay: `${200 + index * 70}ms` }}>
-      <span className="hb-dart-n">{m.n}</span>
+    <li className={`hb-dart-match ${done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`} style={{ animationDelay: `${200 + index * 70}ms` }}>
+      <span className="hb-dart-time">
+        {isNow ? <span className="hb-dart-time-now">jetzt</span> : time?.estimated ? <span className="hb-dart-time-ca">ca.</span> : null}
+        <span>{time?.at ?? m.n}</span>
+      </span>
       <span className="hb-dart-players">
         <span className={`hb-dart-player ${homeWins ? 'is-winner' : ''} ${awayWins ? 'is-loser' : ''}`}>
-          <span className="truncate">{m.home}</span>
+          <Flag code={flags[m.home]} />
+          <span className="hb-dart-name">{m.home}</span>
           {done && <span className="hb-dart-score">{m.home_score}</span>}
         </span>
         <span className={`hb-dart-player ${awayWins ? 'is-winner' : ''} ${homeWins ? 'is-loser' : ''}`}>
-          <span className="truncate">{m.away}</span>
+          <Flag code={flags[m.away]} />
+          <span className="hb-dart-name">{m.away}</span>
           {done && <span className="hb-dart-score">{m.away_score}</span>}
         </span>
       </span>
@@ -176,7 +195,7 @@ function MatchRow({ m, index }: { m: DartMatch; index: number }) {
   )
 }
 
-function DartHead({ title, sub }: { title: string; sub: ReactNode }) {
+function DartHead({ title, sub, action }: { title: string; sub: ReactNode; action?: ReactNode }) {
   return (
     <header className="hb-tile-head">
       <Dartboard />
@@ -184,6 +203,7 @@ function DartHead({ title, sub }: { title: string; sub: ReactNode }) {
         <h2 className="hb-tile-title truncate">{title}</h2>
         <span className="hb-dart-sub">{sub}</span>
       </span>
+      {action}
     </header>
   )
 }

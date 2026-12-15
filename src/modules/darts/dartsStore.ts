@@ -9,8 +9,9 @@ export type DartMatch = { n: number; home: string; away: string; home_score: num
 export type DartSession = { name: 'afternoon' | 'evening'; start: string | null; matches: DartMatch[] }
 export type DartDay = { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: DartSession[] }
 
-type State = { days: DartDay[]; loaded: boolean }
-let state: State = { days: [], loaded: false }
+/** flags = Spielername → Flaggen-Code (flag-icons), aus darts_players (15.12.2026) */
+type State = { days: DartDay[]; loaded: boolean; flags: Record<string, string> }
+let state: State = { days: [], loaded: false, flags: {} }
 const listeners = new Set<() => void>()
 let started = false
 
@@ -21,7 +22,18 @@ function load() {
     .gte('day', berlinDay())
     .order('day')
     .then(({ data }) => {
-      state = { days: (data ?? []) as unknown as DartDay[], loaded: true }
+      state = { ...state, days: (data ?? []) as unknown as DartDay[], loaded: true }
+      listeners.forEach((l) => l())
+    })
+}
+
+function loadFlags() {
+  supabase
+    .from('darts_players')
+    .select('name, flag')
+    .not('flag', 'is', null)
+    .then(({ data }) => {
+      state = { ...state, flags: Object.fromEntries((data ?? []).map((p) => [p.name, p.flag as string])) }
       listeners.forEach((l) => l())
     })
 }
@@ -30,7 +42,12 @@ function start() {
   if (started) return
   started = true
   load()
-  supabase.channel('darts-days').on('postgres_changes', { event: '*', schema: 'public', table: 'darts_days' }, load).subscribe()
+  loadFlags()
+  supabase
+    .channel('darts-days')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'darts_days' }, load)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'darts_players' }, loadFlags)
+    .subscribe()
 }
 
 export function useDarts(): State {
@@ -119,6 +136,24 @@ export function eventName(title: string): string {
 export function roundName(description: string | null): string | null {
   if (!description) return null
   return ROUNDS.find(([re]) => re.test(description))?.[1] ?? null
+}
+
+/**
+ * Beginn pro Spiel. Die Quelle kennt nur den Beginn der Session; die weiteren Spiele schätzen wir nach der üblichen
+ * Dauer der Runde (inkl. Walk-on). `estimated` = geschätzt, in der Kachel mit „ca.“.
+ */
+const MATCH_MINUTES: [RegExp, number][] = [
+  [/round one|round two/i, 45],
+  [/round three/i, 55],
+  [/round four/i, 65],
+  [/quarter/i, 80],
+  [/semi/i, 95],
+]
+export function matchTimes(s: DartSession, description: string | null): { at: string; estimated: boolean }[] {
+  if (!s.start) return []
+  const minutes = MATCH_MINUTES.find(([re]) => re.test(description ?? ''))?.[1] ?? 35
+  const t0 = Date.parse(s.start)
+  return s.matches.map((_, i) => ({ at: berlinHHMM(new Date(t0 + i * minutes * 60_000).toISOString()), estimated: i > 0 }))
 }
 
 export const venueName = (venue: string | null) => (venue && /alexandra palace/i.test(venue) ? 'Ally Pally' : venue)

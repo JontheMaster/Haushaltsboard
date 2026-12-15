@@ -778,6 +778,12 @@ export type Database = {
         Update: { acked_at?: string | null }
         Relationships: []
       }
+      darts_players: {
+        Row: { name: string; nationality: string | null; flag: string | null; checked_at: string }
+        Insert: { name: string }
+        Update: { flag?: string | null }
+        Relationships: []
+      }
       darts_days: {
         Row: { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: Json; fetched_at: string }
         Insert: { id: string; day: string; title: string; venue?: string | null; description?: string | null; sessions?: Json }

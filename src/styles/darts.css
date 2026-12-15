@@ -84,12 +84,6 @@
   background: var(--accent);
   animation: hb-pulse 1.6s ease-in-out infinite;
 }
-.hb-dart-meta {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
 .hb-dart-matches {
   display: flex;
   flex-direction: column;
@@ -107,17 +101,41 @@
   background: var(--surface-sunken);
   animation: hb-rise var(--dur-base) var(--ease-out) both;
 }
-.hb-dart-n {
+/* Uhrzeit links (15.12.2026): Beginn der Session, weitere Spiele geschätzt mit „ca.“, laufendes Spiel „jetzt“ */
+.hb-dart-time {
   flex: none;
-  width: 22px;
-  height: 22px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  color: var(--ink-muted);
-  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 44px;
+  font-family: var(--font-display);
+  font-size: 15px;
   font-weight: 700;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.hb-dart-time-ca,
+.hb-dart-time-now {
+  font-family: var(--font-body);
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-dart-time-now {
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.hb-dart-match.is-done .hb-dart-time {
+  color: var(--ink-muted);
+}
+/* laufendes Spiel: Akzent-Kante links */
+.hb-dart-match.is-now {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-soft);
 }
 .hb-dart-players {
   display: flex;
@@ -143,6 +161,26 @@
 .hb-dart-player.is-winner {
   font-weight: 700;
 }
+.hb-dart-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Nationalflagge 4:3, leicht gerundet, mit feiner Kante (weiße Flaggen auf hellem Grund) */
+.hb-flag {
+  flex: none;
+  width: 20px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--surface-raised) center / cover no-repeat;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.hb-flag.is-empty {
+  background: var(--surface-raised);
+  box-shadow: none;
+}
 .hb-dart-score {
   flex: none;
   min-width: 20px;
@@ -150,7 +188,27 @@
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
 }
-.hb-dart-player.is-winner .hb-dart-score {
+.hb-dart-player.is-winner .hb-dart-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Nationalflagge 4:3, leicht gerundet, mit feiner Kante (weiße Flaggen auf hellem Grund) */
+.hb-flag {
+  flex: none;
+  width: 20px;
+  height: 15px;
+  border-radius: 3px;
+  background: var(--surface-raised) center / cover no-repeat;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
+}
+.hb-flag.is-empty {
+  background: var(--surface-raised);
+  box-shadow: none;
+}
+.hb-dart-score {
   color: var(--accent);
 }
 .is-wall .hb-dart-player {
@@ -165,26 +223,74 @@
     animation: none;
   }
 }
-/* „Jetzt schauen“ (Fernseher: Joyn / Sport1): bewusst klein und ruhig (Wunsch Jonathan 14.12.2026), kein Akzent */
+/* „Schauen“ oben rechts (15.12.2026, Wunsch Jonathan: wenig Platz, schick): kleine Pille, Tippfläche 44 px */
 .hb-dart-watch {
-  align-self: flex-start;
-  flex-shrink: 0;
-  gap: var(--space-1);
   position: relative;
-  height: 36px;
-  padding: 0 var(--space-3);
-  font-size: 14px;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px 0 4px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
-/* sieht 36 px hoch aus, Tippfläche bleibt 44 px (DESIGN.md) */
 .hb-dart-watch::after {
   content: '';
   position: absolute;
-  inset: -4px 0;
+  inset: -6px -2px;
 }
-
-/* Hinweis unter „Jetzt schauen“ (Joyn startet langsam, PlayStation holt sich den Bildschirm) */
-.hb-dart-watch-note {
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--ink-muted);
+.hb-dart-watch:active {
+  transform: scale(0.96);
+}
+.hb-dart-watch-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--ink);
+  color: var(--surface);
+}
+.hb-dart-watch.is-busy .hb-dart-watch-icon {
+  animation: hb-pulse 1.4s ease-in-out infinite;
+}
+.hb-dart-watch.is-ok .hb-dart-watch-icon {
+  background: var(--success);
+}
+.hb-dart-watch.is-ok {
+  background: var(--success-soft);
+}
+.hb-dart-watch.is-bad .hb-dart-watch-icon {
+  background: var(--urgent);
+}
+.hb-dart-watch.is-bad {
+  background: var(--urgent-soft);
+}
+/* Ruhezustand: nur ein runder Knopf mit Fernseher-Symbol, damit der Titel Platz hat */
+.hb-dart-watch.is-idle {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+  background: var(--ink);
+}
+.hb-dart-watch.is-idle .hb-dart-watch-icon {
+  width: 36px;
+  height: 36px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-dart-watch.is-busy .hb-dart-watch-icon {
+    animation: none;
+  }
 }
