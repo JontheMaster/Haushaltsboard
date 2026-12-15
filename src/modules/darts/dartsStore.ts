@@ -139,21 +139,11 @@ export function roundName(description: string | null): string | null {
 }
 
 /**
- * Beginn pro Spiel. Die Quelle kennt nur den Beginn der Session; die weiteren Spiele schätzen wir nach der üblichen
- * Dauer der Runde (inkl. Walk-on). `estimated` = geschätzt, in der Kachel mit „ca.“.
+ * Beginn pro Spiel: die Quelle kennt nur den Beginn der Session, also hat nur das erste Spiel eine Uhrzeit.
+ * Nichts schätzen (Entscheidung Jonathan 15.12.2026), die anderen bleiben ohne Uhrzeit.
  */
-const MATCH_MINUTES: [RegExp, number][] = [
-  [/round one|round two/i, 45],
-  [/round three/i, 55],
-  [/round four/i, 65],
-  [/quarter/i, 80],
-  [/semi/i, 95],
-]
-export function matchTimes(s: DartSession, description: string | null): { at: string; estimated: boolean }[] {
-  if (!s.start) return []
-  const minutes = MATCH_MINUTES.find(([re]) => re.test(description ?? ''))?.[1] ?? 35
-  const t0 = Date.parse(s.start)
-  return s.matches.map((_, i) => ({ at: berlinHHMM(new Date(t0 + i * minutes * 60_000).toISOString()), estimated: i > 0 }))
+export function matchTimes(s: DartSession): (string | null)[] {
+  return s.matches.map((_, i) => (i === 0 && s.start ? berlinHHMM(s.start) : null))
 }
 
 export const venueName = (venue: string | null) => (venue && /alexandra palace/i.test(venue) ? 'Ally Pally' : venue)

@@ -101,7 +101,7 @@
   background: var(--surface-sunken);
   animation: hb-rise var(--dur-base) var(--ease-out) both;
 }
-/* Uhrzeit links (15.12.2026): Beginn der Session, weitere Spiele geschätzt mit „ca.“, laufendes Spiel „jetzt“ */
+/* Uhrzeit links (15.12.2026): nur das erste Spiel hat eine (Beginn der Session), nichts geschätzt; laufendes Spiel „jetzt“ */
 .hb-dart-time {
   flex: none;
   display: flex;
@@ -116,7 +116,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
-.hb-dart-time-ca,
 .hb-dart-time-now {
   font-family: var(--font-body);
   font-size: 11px;

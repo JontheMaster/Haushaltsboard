@@ -59,7 +59,7 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
   const live = isLive(session, now)
   const when = day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
   const sub = [when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
-  const times = matchTimes(session, day.description)
+  const times = matchTimes(session)
   // das Spiel, das gerade läuft: erstes ohne Ergebnis
   const nowIndex = live ? session.matches.findIndex((m) => m.home_score === null) : -1
   const canWatch = day.day === today && (live || startsSoon(session.start, now))
@@ -157,27 +157,15 @@ function WatchPill({ title }: { title: string }) {
   )
 }
 
-function MatchRow({
-  m,
-  index,
-  time,
-  isNow,
-  flags,
-}: {
-  m: DartMatch
-  index: number
-  time?: { at: string; estimated: boolean }
-  isNow: boolean
-  flags: Record<string, string>
-}) {
+function MatchRow({ m, index, time, isNow, flags }: { m: DartMatch; index: number; time: string | null; isNow: boolean; flags: Record<string, string> }) {
   const done = m.home_score !== null && m.away_score !== null
   const homeWins = done && m.home_score! > m.away_score!
   const awayWins = done && m.away_score! > m.home_score!
   return (
     <li className={`hb-dart-match ${done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`} style={{ animationDelay: `${200 + index * 70}ms` }}>
       <span className="hb-dart-time">
-        {isNow ? <span className="hb-dart-time-now">jetzt</span> : time?.estimated ? <span className="hb-dart-time-ca">ca.</span> : null}
-        <span>{time?.at ?? m.n}</span>
+        {isNow && <span className="hb-dart-time-now">jetzt</span>}
+        {time && <span>{time}</span>}
       </span>
       <span className="hb-dart-players">
         <span className={`hb-dart-player ${homeWins ? 'is-winner' : ''} ${awayWins ? 'is-loser' : ''}`}>
