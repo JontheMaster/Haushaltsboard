@@ -30,9 +30,38 @@ function load() {
     .gte('day', berlinDay())
     .order('day')
     .then(({ data }) => {
-      state = { ...state, days: (data ?? []) as unknown as DartDay[], loaded: true }
+      state = { ...state, days: ((data ?? []) as unknown as DartDay[]).map(settleByLive), loaded: true }
       listeners.forEach((l) => l())
     })
+}
+
+/**
+ * Die Quelle trägt Endergebnisse oft erst spät ein und schreibt ein fertiges Spiel noch als „v“ mit Satzstand
+ * (16.12.2026: Humphries 3:0 Sätze stand noch als laufend da, Springer spielte schon). Wie viele Sätze zum Sieg
+ * nötig sind, zeigen die fertigen Spiele derselben Session (sonst desselben Tages); erreicht der Satzstand das,
+ * gilt das Spiel als beendet.
+ */
+export function settleByLive(day: DartDay): DartDay {
+  const target = (matches: DartMatch[]) => {
+    const wins = matches.filter((m) => m.home_score !== null && m.away_score !== null).map((m) => Math.max(m.home_score!, m.away_score!))
+    return wins.length ? Math.min(...wins) : null
+  }
+  const dayTarget = target(day.sessions.flatMap((s) => s.matches))
+  return {
+    ...day,
+    sessions: day.sessions.map((s) => {
+      const need = target(s.matches) ?? dayTarget
+      if (!need) return s
+      return {
+        ...s,
+        matches: s.matches.map((m) =>
+          m.home_score === null && m.live && Math.max(m.live.home, m.live.away) >= need && m.live.home !== m.live.away
+            ? { ...m, home_score: m.live.home, away_score: m.live.away, live: null }
+            : m,
+        ),
+      }
+    }),
+  }
 }
 
 function loadFlags() {
