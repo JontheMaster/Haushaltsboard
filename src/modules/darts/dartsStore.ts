@@ -5,7 +5,15 @@ import { supabase } from '../../lib/supabase'
 // Dart (Wunsch Jonathan 14.12.2026): Spielplan aus darts_days (füllt die Edge Function `darts` von TheSportsDB).
 // Ein gemeinsamer Stand pro Gerät, live per Realtime, keine eigene Abfrage an TheSportsDB aus dem Browser.
 
-export type DartMatch = { n: number; home: string; away: string; home_score: number | null; away_score: number | null }
+/** live = Satzstand des laufenden Spiels (16.12.2026, aus den Klammern der Quelle), sonst null/fehlt */
+export type DartMatch = {
+  n: number
+  home: string
+  away: string
+  home_score: number | null
+  away_score: number | null
+  live?: { home: number; away: number } | null
+}
 export type DartSession = { name: 'afternoon' | 'evening'; start: string | null; matches: DartMatch[] }
 export type DartDay = { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: DartSession[] }
 
@@ -139,11 +147,12 @@ export function roundName(description: string | null): string | null {
 }
 
 /**
- * Beginn pro Spiel: die Quelle kennt nur den Beginn der Session, also hat nur das erste Spiel eine Uhrzeit.
- * Nichts schätzen (Entscheidung Jonathan 15.12.2026), die anderen bleiben ohne Uhrzeit.
+ * Das Spiel, das gerade läuft (16.12.2026): eins mit Zwischenstand, sonst das erste ohne Ergebnis.
+ * Uhrzeiten pro Spiel gibt es nicht: die PDC nennt nur den Beginn der Session, jedes Spiel startet nach dem vorigen.
  */
-export function matchTimes(s: DartSession): (string | null)[] {
-  return s.matches.map((_, i) => (i === 0 && s.start ? berlinHHMM(s.start) : null))
+export function currentMatch(s: DartSession): number {
+  const withScore = s.matches.findIndex((m) => m.home_score === null && m.live)
+  return withScore >= 0 ? withScore : s.matches.findIndex((m) => m.home_score === null)
 }
 
 export const venueName = (venue: string | null) => (venue && /alexandra palace/i.test(venue) ? 'Ally Pally' : venue)

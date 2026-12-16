@@ -101,35 +101,15 @@
   background: var(--surface-sunken);
   animation: hb-rise var(--dur-base) var(--ease-out) both;
 }
-/* Uhrzeit links (15.12.2026): nur das erste Spiel hat eine (Beginn der Session), nichts geschätzt; laufendes Spiel „jetzt“ */
-.hb-dart-time {
+/* „jetzt“ rechts neben dem laufenden Spiel (16.12.2026: keine Uhrzeit-Spalte mehr, die Quelle kennt nur den Beginn der Session) */
+.hb-dart-now {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  width: 44px;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.hb-dart-time-now {
-  font-family: var(--font-body);
   font-size: 11px;
   line-height: 13px;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-.hb-dart-time-now {
+  font-weight: 700;
   color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.04em;
-}
-.hb-dart-match.is-done .hb-dart-time {
-  color: var(--ink-muted);
 }
 /* laufendes Spiel: Akzent-Kante links */
 .hb-dart-match.is-now {
@@ -187,28 +167,12 @@
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
 }
-.hb-dart-player.is-winner .hb-dart-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Nationalflagge 4:3, leicht gerundet, mit feiner Kante (weiße Flaggen auf hellem Grund) */
-.hb-flag {
-  flex: none;
-  width: 20px;
-  height: 15px;
-  border-radius: 3px;
-  background: var(--surface-raised) center / cover no-repeat;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
-}
-.hb-flag.is-empty {
-  background: var(--surface-raised);
-  box-shadow: none;
-}
 .hb-dart-score {
   color: var(--accent);
+}
+/* Satzstand eines laufenden Spiels: ruhiger als das Endergebnis */
+.hb-dart-score.is-live {
+  color: var(--ink);
 }
 .is-wall .hb-dart-player {
   font-size: 16px;

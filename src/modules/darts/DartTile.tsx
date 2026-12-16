@@ -9,10 +9,11 @@ import { useEnabledModules } from '../useModules'
 import {
   eventName,
   isLive,
-  matchTimes,
+  currentMatch,
   nextSession,
   roundName,
   sessionLabel,
+  sessionStart,
   useDarts,
   venueName,
   wallSession,
@@ -58,10 +59,11 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
   const { day, session } = current
   const live = isLive(session, now)
   const when = day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
-  const sub = [when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
-  const times = matchTimes(session)
-  // das Spiel, das gerade läuft: erstes ohne Ergebnis
-  const nowIndex = live ? session.matches.findIndex((m) => m.home_score === null) : -1
+  // Beginn steht einmal oben (16.12.2026, Wunsch Jonathan: nur beim ersten Spiel eine Uhrzeit sah komisch aus)
+  // solange es läuft, zählt der Beginn nicht mehr (die Wand-Kachel ist schmal)
+  const start = live ? null : sessionStart(session)
+  const sub = [start ? `${when} ab ${start}` : when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
+  const nowIndex = live ? currentMatch(session) : -1
   const canWatch = day.day === today && (live || startsSoon(session.start, now))
   return (
     <section className={`hb-tile hb-dart ${wall ? 'is-wall' : ''}`} style={{ animationDelay: `${delay}ms` }} aria-label="Dart">
@@ -83,7 +85,7 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
       <ScrollList className="min-h-0 flex-1">
         <ol className="hb-dart-matches">
           {session.matches.map((m, i) => (
-            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} time={times[i]} isNow={i === nowIndex} flags={flags} />
+            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} isNow={i === nowIndex} flags={flags} />
           ))}
         </ol>
       </ScrollList>
@@ -157,28 +159,34 @@ function WatchPill({ title }: { title: string }) {
   )
 }
 
-function MatchRow({ m, index, time, isNow, flags }: { m: DartMatch; index: number; time: string | null; isNow: boolean; flags: Record<string, string> }) {
+/** Eine Paarung. Läuft sie gerade: Akzent-Kante und Satzstand (soweit die Quelle ihn kennt), sonst Endergebnis. */
+function MatchRow({ m, index, isNow, flags }: { m: DartMatch; index: number; isNow: boolean; flags: Record<string, string> }) {
   const done = m.home_score !== null && m.away_score !== null
   const homeWins = done && m.home_score! > m.away_score!
   const awayWins = done && m.away_score! > m.home_score!
+  const live = isNow && m.live ? m.live : null
+  const score = (side: 'home' | 'away') => (done ? m[`${side}_score`] : live ? live[side] : null)
   return (
-    <li className={`hb-dart-match ${done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`} style={{ animationDelay: `${200 + index * 70}ms` }}>
-      <span className="hb-dart-time">
-        {isNow && <span className="hb-dart-time-now">jetzt</span>}
-        {time && <span>{time}</span>}
-      </span>
+    <li
+      className={`hb-dart-match ${done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`}
+      style={{ animationDelay: `${200 + index * 70}ms` }}
+      aria-label={isNow ? `Läuft gerade: ${m.home} gegen ${m.away}${live ? `, ${live.home}:${live.away} Sätze` : ''}` : undefined}
+    >
       <span className="hb-dart-players">
-        <span className={`hb-dart-player ${homeWins ? 'is-winner' : ''} ${awayWins ? 'is-loser' : ''}`}>
-          <Flag code={flags[m.home]} />
-          <span className="hb-dart-name">{m.home}</span>
-          {done && <span className="hb-dart-score">{m.home_score}</span>}
-        </span>
-        <span className={`hb-dart-player ${awayWins ? 'is-winner' : ''} ${homeWins ? 'is-loser' : ''}`}>
-          <Flag code={flags[m.away]} />
-          <span className="hb-dart-name">{m.away}</span>
-          {done && <span className="hb-dart-score">{m.away_score}</span>}
-        </span>
+        {(['home', 'away'] as const).map((side) => {
+          const wins = side === 'home' ? homeWins : awayWins
+          const loses = side === 'home' ? awayWins : homeWins
+          const value = score(side)
+          return (
+            <span key={side} className={`hb-dart-player ${wins ? 'is-winner' : ''} ${loses ? 'is-loser' : ''}`}>
+              <Flag code={flags[m[side]]} />
+              <span className="hb-dart-name">{m[side]}</span>
+              {value !== null && <span className={`hb-dart-score ${live ? 'is-live' : ''}`}>{value}</span>}
+            </span>
+          )
+        })}
       </span>
+      {isNow && <span className="hb-dart-now">jetzt</span>}
     </li>
   )
 }

@@ -1,7 +1,7 @@
 // Dart (Wunsch Jonathan 14.12.2026): Spielplan der PDC-Turniere von TheSportsDB (freier Test-Schlüssel „123“, Liga 4554 „PDC Darts“).
 // Pro Tag ein Eintrag mit Sessions („Afternoon Session (1230 GMT)“ / „Evening Session (1900 GMT)“) und Paarungen bzw. Ergebnissen
 // in strResult. Die Function liest heute und die nächsten 6 Tage, zerlegt den Text und legt ihn in darts_days ab (Realtime).
-//   POST { action: 'refresh' } + x-cron-key   (Cron darts-refresh, alle 15 Min tagsüber)
+//   POST { action: 'refresh' } + x-cron-key   (Cron darts-refresh, alle 5 Min tagsüber: heute immer, die nächsten Tage stündlich)
 // Nationalität der Spieler (15.12.2026): searchplayers.php, pro Name einmal in darts_players gemerkt (unbekannt: nach 7 Tagen neu).
 // verify_jwt aus, Schutz über push_config.cron_key. Keine Geheimnisse nötig.
 import { adminClient } from '../_shared/http.ts'
@@ -30,7 +30,8 @@ const FLAGS: Record<string, string> = {
 }
 const flagOf = (nationality: string | null) => (nationality ? (FLAGS[nationality.trim().toLowerCase()] ?? null) : null)
 
-type Match = { n: number; home: string; away: string; home_score: number | null; away_score: number | null }
+/** live = Satzstand eines laufenden Spiels (aus den Klammern bei „v“), sonst null */
+type Match = { n: number; home: string; away: string; home_score: number | null; away_score: number | null; live: { home: number; away: number } | null }
 type Session = { name: 'afternoon' | 'evening' | 'session'; start: string | null; matches: Match[] }
 
 const berlinDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
@@ -48,13 +49,33 @@ function startOf(day: string, text: string): string | null {
   return new Date(Date.UTC(y, mo - 1, d, Number(m[1]) - offset, Number(m[2]))).toISOString()
 }
 
-/** Eine Zeile „3 Gian van Veen 3-0 Fred Krueger (3-0 3-0 3-0)“ oder „2 Rob Cross v Derek Coulson“ */
+/**
+ * Satzstand aus den Klammern eines laufenden Spiels: „(3-0 3-2 1-2)“ = Legs pro Satz → 2:0 Sätze (der letzte läuft noch).
+ * Ein Satz zählt, sobald eine Seite 3 Legs hat und vorn liegt (WM-Format; bei Leg-Formaten ohne Sätze bleibt es bei 0:0).
+ */
+function liveOf(inner: string): { home: number; away: number } {
+  let home = 0
+  let away = 0
+  for (const [, a, b] of inner.matchAll(/(\d+)\s*-\s*(\d+)/g)) {
+    const h = Number(a)
+    const w = Number(b)
+    if (Math.max(h, w) >= 3 && h !== w) {
+      if (h > w) home++
+      else away++
+    }
+  }
+  return { home, away }
+}
+
+/** Eine Zeile „3 Gian van Veen 3-0 Fred Krueger (3-0 3-0 3-0)“, „7 Luke Humphries v Owen Bates (3-0 3-2)“ (läuft) oder „2 Rob Cross v Derek Coulson“ */
 function matchOf(line: string): Match | null {
+  const inner = line.match(/\(([^)]*)\)\s*$/)?.[1] ?? null
   const clean = line.replace(/\s*\(.*\)\s*$/, '').trim()
   const result = clean.match(/^(\d+)[.)]?\s+(.+?)\s+(\d+)\s*-\s*(\d+)\s+(.+)$/)
-  if (result) return { n: Number(result[1]), home: result[2], away: result[5], home_score: Number(result[3]), away_score: Number(result[4]) }
+  if (result)
+    return { n: Number(result[1]), home: result[2], away: result[5], home_score: Number(result[3]), away_score: Number(result[4]), live: null }
   const plan = clean.match(/^(\d+)[.)]?\s+(.+?)\s+(?:v|vs\.?)\s+(.+)$/i)
-  if (plan) return { n: Number(plan[1]), home: plan[2], away: plan[3], home_score: null, away_score: null }
+  if (plan) return { n: Number(plan[1]), home: plan[2], away: plan[3], home_score: null, away_score: null, live: inner && /\d/.test(inner) ? liveOf(inner) : null }
   return null
 }
 
@@ -90,6 +111,17 @@ function sessionsOf(day: string, result: string, description: string): Session[]
   return sessions
 }
 
+/** JSON mit sortierten Schlüsseln (jsonb aus der Datenbank kommt in anderer Reihenfolge zurück) */
+function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`
+  if (v && typeof v === 'object')
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical((v as Record<string, unknown>)[k])}`)
+      .join(',')}}`
+  return JSON.stringify(v ?? null)
+}
+
 /** keine echten Namen: „Winner of Match 5“, „TBC“, „Qualifier“ */
 const isPlayer = (name: string) => !/\d|winner|tbc|tba|qualifier|bye/i.test(name) && name.length > 3
 
@@ -117,11 +149,16 @@ async function lookupPlayers(names: Set<string>) {
 
 async function refresh() {
   const names = new Set<string>()
-  const today = berlinDay(new Date())
-  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => addDays(today, i))
+  const now = new Date()
+  const today = berlinDay(now)
+  // heute bei jedem Lauf (alle 5 Min), die nächsten Tage nur einmal pro Stunde
+  const days = [today, ...(now.getUTCMinutes() < 5 ? Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i + 1)) : [])]
   let saved = 0
   for (const day of days) {
-    const res = await fetch(`${API}?d=${day}&s=Darts`, { signal: AbortSignal.timeout(10_000) })
+    // TheSportsDB liefert über Cloudflare mit max-age=14400 aus: ohne eigenen Zusatz bekamen wir bis zu 4 Std alte Ergebnisse
+    // (16.12.2026: drei Spiele fertig, im Board noch keins). Für heute darum pro Minute eine eigene Adresse.
+    const fresh = day === today ? `&_=${Math.floor(now.getTime() / 60_000)}` : ''
+    const res = await fetch(`${API}?d=${day}&s=Darts${fresh}`, { signal: AbortSignal.timeout(10_000) })
     if (!res.ok) continue
     const data = await res.json().catch(() => null)
     const events = ((data?.events ?? []) as Record<string, string | null>[]).filter((e) => e.idLeague === '4554')
@@ -145,15 +182,19 @@ async function refresh() {
         fetched_at: new Date().toISOString(),
       }
     })
+    // Nur schreiben, was sich geändert hat (16.12.2026): jede Schreibung schickt per Realtime ein Neuladen an alle Geräte,
+    // bei Abfragen alle 5 Min wäre das unnötiger Egress.
+    const { data: before } = await db.from('darts_days').select('id, title, venue, description, sessions').eq('day', day)
+    const key = (r: { title: unknown; venue: unknown; description: unknown; sessions: unknown }) =>
+      canonical([r.title, r.venue, r.description, r.sessions])
+    const old = new Map((before ?? []).map((r) => [String(r.id), key(r)]))
+    const changed = rows.filter((r) => old.get(r.id) !== key(r))
     // Tag ersetzen (abgesagte oder verschobene Einträge verschwinden)
-    await db
-      .from('darts_days')
-      .delete()
-      .eq('day', day)
-      .not('id', 'in', `(${rows.map((r) => r.id).join(',') || '0'})`)
-    if (rows.length) {
-      const { error } = await db.from('darts_days').upsert(rows)
-      if (!error) saved += rows.length
+    const gone = [...old.keys()].filter((id) => !rows.some((r) => r.id === id))
+    if (gone.length) await db.from('darts_days').delete().in('id', gone)
+    if (changed.length) {
+      const { error } = await db.from('darts_days').upsert(changed)
+      if (!error) saved += changed.length
     }
   }
   await db.from('darts_days').delete().lt('day', addDays(today, -1))
