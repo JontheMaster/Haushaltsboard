@@ -8,8 +8,7 @@ import type { TileProps } from '../types'
 import { useEnabledModules } from '../useModules'
 import {
   eventName,
-  isLive,
-  currentMatch,
+  sessionState,
   nextSession,
   roundName,
   sessionLabel,
@@ -57,13 +56,15 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
   const today = useToday()
   const { flags } = useDarts()
   const { day, session } = current
-  const live = isLive(session, now)
-  const when = day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
+  const state = sessionState(day, session, now)
+  const live = state.live
+  const when =
+    day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
   // Beginn steht einmal oben (16.12.2026, Wunsch Jonathan: nur beim ersten Spiel eine Uhrzeit sah komisch aus)
   // solange es läuft, zählt der Beginn nicht mehr (die Wand-Kachel ist schmal)
   const start = live ? null : sessionStart(session)
   const sub = [start ? `${when} ab ${start}` : when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
-  const nowIndex = live ? currentMatch(session) : -1
+  const nowIndex = state.now
   const canWatch = day.day === today && (live || startsSoon(session.start, now))
   return (
     <section className={`hb-tile hb-dart ${wall ? 'is-wall' : ''}`} style={{ animationDelay: `${delay}ms` }} aria-label="Dart">
@@ -85,7 +86,7 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
       <ScrollList className="min-h-0 flex-1">
         <ol className="hb-dart-matches">
           {session.matches.map((m, i) => (
-            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} isNow={i === nowIndex} flags={flags} />
+            <MatchRow key={`${m.n}-${m.home}`} m={m} index={i} isNow={i === nowIndex} pending={state.over.has(i)} flags={flags} />
           ))}
         </ol>
       </ScrollList>
@@ -124,7 +125,17 @@ function WatchPill({ title }: { title: string }) {
   }, [done, psWarn])
   if (!enabled?.has('fernseher')) return null
   const busy = !!cmd && !done
-  const label = psWarn ? 'Erst PS aus' : ok ? 'Läuft' : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : cmd ? 'Weckt …' : null
+  const label = psWarn
+    ? 'Erst PS aus'
+    : ok
+      ? 'Läuft'
+      : bad
+        ? 'Klappt nicht'
+        : cmd?.status === 'delivered'
+          ? `${cmd.waitedS ?? 0} s`
+          : cmd
+            ? 'Weckt …'
+            : null
   const hint = psWarn
     ? 'Die PlayStation ist an und holt sich den Fernseher zurück.'
     : bad
@@ -146,7 +157,11 @@ function WatchPill({ title }: { title: string }) {
         if (psSince && !psWarn) return setPsWarn(true)
         setPsWarn(false)
         setFailed(false)
-        const next = await sendTv('watch_live', { provider: 'joyn', channel: 'sport1', title })
+        const next = await sendTv('watch_live', {
+          provider: 'joyn',
+          channel: 'sport1',
+          title,
+        })
         if (next) setId(next)
         else setFailed(true)
       }}
@@ -160,7 +175,20 @@ function WatchPill({ title }: { title: string }) {
 }
 
 /** Eine Paarung. Läuft sie gerade: Akzent-Kante und Satzstand (soweit die Quelle ihn kennt), sonst Endergebnis. */
-function MatchRow({ m, index, isNow, flags }: { m: DartMatch; index: number; isNow: boolean; flags: Record<string, string> }) {
+function MatchRow({
+  m,
+  index,
+  isNow,
+  pending,
+  flags,
+}: {
+  m: DartMatch
+  index: number
+  isNow: boolean
+  /** nach der Zeit vorbei, die Quelle hat das Ergebnis noch nicht */
+  pending: boolean
+  flags: Record<string, string>
+}) {
   const done = m.home_score !== null && m.away_score !== null
   const homeWins = done && m.home_score! > m.away_score!
   const awayWins = done && m.away_score! > m.home_score!
@@ -168,7 +196,7 @@ function MatchRow({ m, index, isNow, flags }: { m: DartMatch; index: number; isN
   const score = (side: 'home' | 'away') => (done ? m[`${side}_score`] : live ? live[side] : null)
   return (
     <li
-      className={`hb-dart-match ${done ? 'is-done' : ''} ${isNow ? 'is-now' : ''}`}
+      className={`hb-dart-match ${done ? 'is-done' : pending ? 'is-pending' : ''} ${isNow ? 'is-now' : ''}`}
       style={{ animationDelay: `${200 + index * 70}ms` }}
       aria-label={isNow ? `Läuft gerade: ${m.home} gegen ${m.away}${live ? `, ${live.home}:${live.away} Sätze` : ''}` : undefined}
     >
@@ -187,6 +215,7 @@ function MatchRow({ m, index, isNow, flags }: { m: DartMatch; index: number; isN
         })}
       </span>
       {isNow && <span className="hb-dart-now">jetzt</span>}
+      {pending && <span className="hb-dart-pending">Ergebnis folgt</span>}
     </li>
   )
 }

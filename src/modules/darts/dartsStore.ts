@@ -14,11 +14,26 @@ export type DartMatch = {
   away_score: number | null
   live?: { home: number; away: number } | null
 }
-export type DartSession = { name: 'afternoon' | 'evening'; start: string | null; matches: DartMatch[] }
-export type DartDay = { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: DartSession[] }
+export type DartSession = {
+  name: 'afternoon' | 'evening'
+  start: string | null
+  matches: DartMatch[]
+}
+export type DartDay = {
+  id: string
+  day: string
+  title: string
+  venue: string | null
+  description: string | null
+  sessions: DartSession[]
+}
 
 /** flags = Spielername → Flaggen-Code (flag-icons), aus darts_players (15.12.2026) */
-type State = { days: DartDay[]; loaded: boolean; flags: Record<string, string> }
+type State = {
+  days: DartDay[]
+  loaded: boolean
+  flags: Record<string, string>
+}
 let state: State = { days: [], loaded: false, flags: {} }
 const listeners = new Set<() => void>()
 let started = false
@@ -30,7 +45,11 @@ function load() {
     .gte('day', berlinDay())
     .order('day')
     .then(({ data }) => {
-      state = { ...state, days: ((data ?? []) as unknown as DartDay[]).map(settleByLive), loaded: true }
+      state = {
+        ...state,
+        days: ((data ?? []) as unknown as DartDay[]).map(settleByLive),
+        loaded: true,
+      }
       listeners.forEach((l) => l())
     })
 }
@@ -42,26 +61,33 @@ function load() {
  * gilt das Spiel als beendet.
  */
 export function settleByLive(day: DartDay): DartDay {
-  const target = (matches: DartMatch[]) => {
-    const wins = matches.filter((m) => m.home_score !== null && m.away_score !== null).map((m) => Math.max(m.home_score!, m.away_score!))
-    return wins.length ? Math.min(...wins) : null
-  }
-  const dayTarget = target(day.sessions.flatMap((s) => s.matches))
+  const dayTarget = winTarget(day.sessions.flatMap((s) => s.matches))
   return {
     ...day,
     sessions: day.sessions.map((s) => {
-      const need = target(s.matches) ?? dayTarget
+      const need = winTarget(s.matches) ?? dayTarget
       if (!need) return s
       return {
         ...s,
         matches: s.matches.map((m) =>
           m.home_score === null && m.live && Math.max(m.live.home, m.live.away) >= need && m.live.home !== m.live.away
-            ? { ...m, home_score: m.live.home, away_score: m.live.away, live: null }
+            ? {
+                ...m,
+                home_score: m.live.home,
+                away_score: m.live.away,
+                live: null,
+              }
             : m,
         ),
       }
     }),
   }
+}
+
+/** Sätze (bzw. Legs) zum Sieg, abgelesen an den fertigen Spielen; null = noch keins fertig */
+function winTarget(matches: DartMatch[]): number | null {
+  const wins = matches.filter((m) => m.home_score !== null && m.away_score !== null).map((m) => Math.max(m.home_score!, m.away_score!))
+  return wins.length ? Math.min(...wins) : null
 }
 
 function loadFlags() {
@@ -70,7 +96,10 @@ function loadFlags() {
     .select('name, flag')
     .not('flag', 'is', null)
     .then(({ data }) => {
-      state = { ...state, flags: Object.fromEntries((data ?? []).map((p) => [p.name, p.flag as string])) }
+      state = {
+        ...state,
+        flags: Object.fromEntries((data ?? []).map((p) => [p.name, p.flag as string])),
+      }
       listeners.forEach((l) => l())
     })
 }
@@ -138,7 +167,9 @@ export function nextSession(days: DartDay[], now: Date): CurrentSession | null {
     for (const session of day.sessions) {
       if (!session.matches.length) continue
       const start = session.start ? Date.parse(session.start) : Date.parse(`${day.day}T20:00:00`)
-      const finished = session.matches.every((m) => m.home_score !== null)
+      // vorbei: alle mit Ergebnis oder nach der Zeitgrenze (Ergebnisse kommen oft spät)
+      const st = sessionState(day, session, now)
+      const finished = session.matches.every((m, i) => m.home_score !== null || st.over.has(i))
       if (start > cutoff && !(finished && start < now.getTime())) return { day, session }
     }
   }
@@ -176,7 +207,7 @@ export function roundName(description: string | null): string | null {
 }
 
 /**
- * Das Spiel, das gerade läuft (16.12.2026): eins mit Zwischenstand, sonst das erste ohne Ergebnis.
+ * Das Spiel, das laut Quelle gerade läuft (16.12.2026): eins mit Zwischenstand, sonst das erste ohne Ergebnis.
  * Uhrzeiten pro Spiel gibt es nicht: die PDC nennt nur den Beginn der Session, jedes Spiel startet nach dem vorigen.
  */
 export function currentMatch(s: DartSession): number {
@@ -184,14 +215,51 @@ export function currentMatch(s: DartSession): number {
   return withScore >= 0 ? withScore : s.matches.findIndex((m) => m.home_score === null)
 }
 
+/**
+ * Höchstdauer eines Spiels: bei der WM (Sätze) 18 Min pro nötigem Satz (1. Runde, 3 Sätze → 54 Min; ein WM-Spiel dauert meist 35–50 Min), sonst
+ * (Legs) 5 Min pro Leg + 10. Bewusst großzügig: nur eine Grenze, keine Uhrzeit, die angezeigt wird.
+ */
+const MIN_PER_SET = 18
+const MIN_PER_LEG = 5
+/** ohne fertiges Spiel: so viele Sätze zum Sieg (WM-Auftakt) bzw. Legs */
+const DEFAULT_SETS = 3
+const DEFAULT_LEGS = 6
+
+export type SessionState = {
+  /** läuft gerade (Live-Abzeichen, „Jetzt schauen“) */
+  live: boolean
+  /** Index des laufenden Spiels, -1 = keins */
+  now: number
+  /** Spiele ohne Ergebnis, die nach der Zeit schon vorbei sein müssen („Ergebnis folgt“) */
+  over: Set<number>
+}
+
+/**
+ * Stand einer Session (19.12.2026, Wunsch Jonathan): TheSportsDB trägt Ergebnisse von Hand und oft über eine Stunde
+ * zu spät ein (19.12.: letztes Nachmittagsspiel gegen 17 Uhr vorbei, Ergebnis erst gegen 18:50). Darum zusätzlich
+ * eine Zeitgrenze: Spiel i kann frühestens nach i × Höchstdauer beginnen, umgekehrt muss nach i × Höchstdauer
+ * mindestens Spiel i laufen. Was laut Quelle offen, nach der Zeit aber vorbei ist, steht als „Ergebnis folgt“ da.
+ */
+export function sessionState(day: DartDay, s: DartSession, now: Date): SessionState {
+  const idle: SessionState = { live: false, now: -1, over: new Set() }
+  if (!s.start) return idle
+  const elapsedMin = (now.getTime() - Date.parse(s.start)) / 60_000
+  const first = currentMatch(s)
+  if (elapsedMin < 0 || first < 0) return idle
+  const sets = /world darts championship/i.test(day.title)
+  const need = winTarget(s.matches) ?? winTarget(day.sessions.flatMap((x) => x.matches)) ?? (sets ? DEFAULT_SETS : DEFAULT_LEGS)
+  const maxMatch = sets ? need * MIN_PER_SET : need * MIN_PER_LEG + 10
+  const byTime = Math.floor(elapsedMin / maxMatch)
+  const current = Math.max(first, byTime)
+  const over = new Set(s.matches.map((m, i) => (i < current && m.home_score === null ? i : -1)).filter((i) => i >= 0))
+  if (current >= s.matches.length) return { live: false, now: -1, over }
+  return { live: elapsedMin < 6 * 60, now: current, over }
+}
+
 export const venueName = (venue: string | null) => (venue && /alexandra palace/i.test(venue) ? 'Ally Pally' : venue)
 
 export const sessionLabel = (s: DartSession) => (s.name === 'afternoon' ? 'Nachmittag' : 'Abend')
 export const sessionStart = (s: DartSession) => (s.start ? berlinHHMM(s.start) : null)
 
-/** läuft gerade: begonnen, noch nicht alle Spiele mit Ergebnis, höchstens 6 Std */
-export function isLive(s: DartSession, now: Date): boolean {
-  if (!s.start) return false
-  const t = Date.parse(s.start)
-  return t <= now.getTime() && now.getTime() - t < 6 * 3600_000 && s.matches.some((m) => m.home_score === null)
-}
+/** läuft gerade: begonnen, laut Quelle oder Zeitgrenze noch nicht vorbei, höchstens 6 Std */
+export const isLive = (day: DartDay, s: DartSession, now: Date) => sessionState(day, s, now).live

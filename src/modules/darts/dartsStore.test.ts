@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
-const { currentMatch, settleByLive } = await import('./dartsStore')
+const { currentMatch, sessionState, settleByLive } = await import('./dartsStore')
 
 // echte Daten vom 16.12.2026, 23 Uhr: Humphries 3:0 Sätze stand bei der Quelle noch als laufend da
 const day = {
@@ -36,5 +36,45 @@ describe('Dart: laufendes Spiel', () => {
     const s = settleByLive(d).sessions[0]
     expect(s.matches[2].home_score).toBeNull()
     expect(currentMatch(s)).toBe(2)
+  })
+})
+
+// 19.12.2026, Nachmittag: Spiele 1–3 fertig, Spiel 4 (Noppert) lange ohne Ergebnis bei der Quelle
+const afternoon = {
+  ...day,
+  title: 'Paddy Power World Darts Championship Day 9',
+  sessions: [
+    {
+      name: 'afternoon' as const,
+      start: '2026-12-19T12:30:00.000Z',
+      matches: [
+        { n: 1, home: 'A', away: 'B', home_score: 3, away_score: 0, live: null },
+        { n: 2, home: 'C', away: 'D', home_score: 3, away_score: 0, live: null },
+        { n: 3, home: 'E', away: 'F', home_score: null, away_score: null, live: null },
+        { n: 4, home: 'Danny Noppert', away: 'Brayden Hall', home_score: null, away_score: null, live: null },
+      ],
+    },
+  ],
+}
+
+describe('Dart: Zeitgrenze, wenn die Quelle hinterherhinkt', () => {
+  const s = afternoon.sessions[0]
+  it('kurz nach Beginn von Spiel 3: Quelle stimmt, nichts „Ergebnis folgt“', () => {
+    const st = sessionState(afternoon, s, new Date('2026-12-19T14:10:00Z'))
+    expect(st).toMatchObject({ live: true, now: 2 })
+    expect(st.over.size).toBe(0)
+  })
+  it('später: Spiel 3 nach der Zeit vorbei, „jetzt“ bei Spiel 4', () => {
+    const st = sessionState(afternoon, s, new Date('2026-12-19T15:30:00Z'))
+    expect(st.now).toBe(3)
+    expect([...st.over]).toEqual([2])
+  })
+  it('nach dem Ende aller Spiele: nicht mehr live, alle ohne Ergebnis „Ergebnis folgt“', () => {
+    const st = sessionState(afternoon, s, new Date('2026-12-19T17:00:00Z'))
+    expect(st).toMatchObject({ live: false, now: -1 })
+    expect([...st.over]).toEqual([2, 3])
+  })
+  it('vor Beginn: nichts', () => {
+    expect(sessionState(afternoon, s, new Date('2026-12-19T12:00:00Z'))).toMatchObject({ live: false, now: -1 })
   })
 })
