@@ -14,7 +14,7 @@ import { addDays, mondayOf, useToday } from '../../lib/time'
 
 export type ChoreRule = Tables<'chore_rules'>
 
-type Rhythm = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'weekdays'
+type Rhythm = 'daily' | 'weekly' | 'biweekly' | 'monthly' | 'bimonthly' | 'weekdays'
 type Who = 'a' | 'b' | 'alternate' | 'open'
 
 const RHYTHMS: { value: Rhythm; label: string }[] = [
@@ -22,8 +22,10 @@ const RHYTHMS: { value: Rhythm; label: string }[] = [
   { value: 'weekly', label: 'Wöchentlich' },
   { value: 'biweekly', label: 'Alle 2 Wochen' },
   { value: 'monthly', label: 'Monatlich' },
+  { value: 'bimonthly', label: 'Alle 2 Monate' },
   { value: 'weekdays', label: 'Bestimmte Tage' },
 ]
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 // ISO-Wochentage: 1 = Mo … 7 = So
 const WEEKDAYS = [
   { value: 1, label: 'Mo' },
@@ -53,6 +55,18 @@ function nextDayOfMonth(from: string, dom: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** Monate seit Jahr 0 (für „alle 2 Monate“) */
+const monthNo = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1
+
+/** derselbe Tag im Folgemonat (wie nextDayOfMonth, also bei 31. ggf. in den übernächsten Monat gerutscht) */
+function plusMonth(day: string, dom: number): string {
+  const [y, m] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m, dom)).toISOString().slice(0, 10)
+}
+
+/** „2026-12-19“ → „19. Dezember“ */
+const dateLabel = (day: string) => `${Number(day.slice(8, 10))}. ${MONTH_NAMES[Number(day.slice(5, 7)) - 1]}`
+
 /** Kurzbeschreibung einer Regel, z. B. „Wöchentlich · Sa · abwechselnd“ */
 export function describeRule(r: ChoreRule, names: Map<string, string>): string {
   const wd = (n: number) => WEEKDAYS.find((w) => w.value === n)?.label ?? ''
@@ -61,8 +75,8 @@ export function describeRule(r: ChoreRule, names: Map<string, string>): string {
       ? 'Täglich'
       : r.rhythm === 'weekdays'
         ? (r.weekdays ?? []).map(wd).join(', ')
-        : r.rhythm === 'monthly'
-          ? `Monatlich${r.placement === 'week' ? ' (in der Woche um den ' : ' am '}${Number(r.anchor_date.slice(8))}.${r.placement === 'week' ? ')' : ''}`
+        : r.rhythm === 'monthly' || r.rhythm === 'bimonthly'
+          ? `${r.rhythm === 'monthly' ? 'Monatlich' : 'Alle 2 Monate'}${r.placement === 'week' ? ' (in der Woche um den ' : ' am '}${Number(r.anchor_date.slice(8))}.${r.placement === 'week' ? ')' : ''}`
           : `${r.rhythm === 'weekly' ? 'Wöchentlich' : 'Alle 2 Wochen'}${r.placement === 'week' ? ', irgendwann in der Woche' : ` · ${wd(isoWeekday(r.anchor_date))}`}`
   const who =
     r.assignee_mode === 'alternate' ? 'abwechselnd' : r.assignee_mode === 'open' ? 'offen' : (names.get(r.assignee ?? '') ?? 'offen')
@@ -169,15 +183,19 @@ function ChoreSheet({ rule, onClose, onSaved }: { rule?: ChoreRule; onClose: () 
   const [weekdays, setWeekdays] = useState<number[]>(rule?.weekdays ?? [1, 4])
   const [dom, setDom] = useState(rule ? Number(rule.anchor_date.slice(8)) : 1)
   const [placement, setPlacement] = useState<'day' | 'week'>((rule?.placement as 'day' | 'week') ?? 'day')
-  // alle 2 Wochen: in dieser oder nächster Woche beginnen
-  const [startNext, setStartNext] = useState(rule ? rule.anchor_date >= addDays(mondayOf(today), 7) : false)
+  // alle 2 Wochen: in dieser oder nächster Woche beginnen; alle 2 Monate: diesen oder nächsten Monat
+  const [startNext, setStartNext] = useState(() => {
+    if (!rule) return false
+    if (rule.rhythm === 'bimonthly') return (monthNo(nextDayOfMonth(today, Number(rule.anchor_date.slice(8)))) - monthNo(rule.anchor_date)) % 2 !== 0
+    return rule.anchor_date >= addDays(mondayOf(today), 7)
+  })
   const [who, setWho] = useState<Who>(initialWho)
   const [active, setActive] = useState(rule?.active ?? true)
   const [busy, setBusy] = useState(false)
   const [confirm, setConfirm] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const canWeek = rhythm === 'weekly' || rhythm === 'biweekly' || rhythm === 'monthly'
+  const canWeek = rhythm === 'weekly' || rhythm === 'biweekly' || rhythm === 'monthly' || rhythm === 'bimonthly'
   const effPlacement = canWeek ? placement : 'day'
 
   /** Startdatum der Regel aus den Eingaben */
@@ -185,6 +203,7 @@ function ChoreSheet({ rule, onClose, onSaved }: { rule?: ChoreRule; onClose: () 
     const monday = mondayOf(today)
     const base = rhythm === 'biweekly' && startNext ? addDays(monday, 7) : today
     if (rhythm === 'monthly') return nextDayOfMonth(today, dom)
+    if (rhythm === 'bimonthly') return startNext ? plusMonth(nextDayOfMonth(today, dom), dom) : nextDayOfMonth(today, dom)
     if (rhythm === 'weekly' || rhythm === 'biweekly') {
       if (effPlacement === 'week') return rhythm === 'biweekly' && startNext ? addDays(monday, 7) : monday
       return nextWeekday(base, weekday)
@@ -287,7 +306,7 @@ function ChoreSheet({ rule, onClose, onSaved }: { rule?: ChoreRule; onClose: () 
           />
         )}
 
-        {rhythm === 'monthly' && (
+        {(rhythm === 'monthly' || rhythm === 'bimonthly') && (
           <label className="flex flex-col gap-2">
             <span className="text-label text-ink">
               {effPlacement === 'week' ? 'In der Woche um diesen Tag im Monat' : 'Am wievielten im Monat'}
@@ -306,13 +325,20 @@ function ChoreSheet({ rule, onClose, onSaved }: { rule?: ChoreRule; onClose: () 
           </label>
         )}
 
-        {rhythm === 'biweekly' && (
+        {(rhythm === 'biweekly' || rhythm === 'bimonthly') && (
           <Choice<boolean>
             label="Erstes Mal"
-            options={[
-              { value: false, label: 'Diese Woche' },
-              { value: true, label: 'Nächste Woche' },
-            ]}
+            options={
+              rhythm === 'biweekly'
+                ? [
+                    { value: false, label: 'Diese Woche' },
+                    { value: true, label: 'Nächste Woche' },
+                  ]
+                : [
+                    { value: false, label: `Am ${dateLabel(nextDayOfMonth(today, dom))}` },
+                    { value: true, label: `Am ${dateLabel(plusMonth(nextDayOfMonth(today, dom), dom))}` },
+                  ]
+            }
             isSelected={(v) => v === startNext}
             onSelect={setStartNext}
           />
