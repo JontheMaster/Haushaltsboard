@@ -14,7 +14,7 @@ const samplesOf = (intent: string) =>
   intent === 'MassageGewonnen'
     ? ['MassageGewonnen', 'MassageEinloesen', 'MassagenStand'].flatMap((n) => lm.intents.find((i) => i.name === n)?.samples ?? [])
     : intent === 'PlaystationStarten'
-      ? ['PlaystationStarten', 'FernseherAn'].flatMap((n) => lm.intents.find((i) => i.name === n)?.samples ?? [])
+      ? ['PlaystationStarten', 'FernseherAn', 'DartSchauen'].flatMap((n) => lm.intents.find((i) => i.name === n)?.samples ?? [])
       : (lm.intents.find((i) => i.name === intent)?.samples ?? [])
 const timerTypes = lm.types?.find((t) => t.name === 'TIMER_ART')?.values ?? []
 
@@ -91,6 +91,7 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
     examples: [
       { say: 'es ist Zeit für Playstation', does: 'Fernseher an, HDMI der PS4' },
       { say: 'mach den Fernseher an', does: 'Nur den Fernseher einschalten' },
+      { say: 'es ist Zeit für Dart', does: 'Fernseher an, Joyn mit Sport1 (dauert bis zu einer Minute)' },
     ],
   },
 ]

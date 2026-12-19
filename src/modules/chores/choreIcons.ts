@@ -1,4 +1,4 @@
-import { Bath, Droplets, PawPrint, Recycle, Shirt, Sparkles, Sprout, Trash2, Utensils, WashingMachine, type LucideIcon } from 'lucide-react'
+import { Bath, Coffee, Droplets, PawPrint, Recycle, Shirt, Sparkles, Sprout, Trash2, Utensils, WashingMachine, type LucideIcon } from 'lucide-react'
 
 /**
  * Symbol pro Putzregel (Spalte chore_rules.icon). Glitzer ist der Standard; Pflanzen gießen bekommt z. B. den Spross,
@@ -13,6 +13,7 @@ export const CHORE_ICONS: { name: string; icon: LucideIcon; label: string }[] = 
   { name: 'Shirt', icon: Shirt, label: 'Wäsche' },
   { name: 'WashingMachine', icon: WashingMachine, label: 'Waschmaschine' },
   { name: 'Utensils', icon: Utensils, label: 'Küche' },
+  { name: 'Coffee', icon: Coffee, label: 'Kaffeemaschine' },
   { name: 'Bath', icon: Bath, label: 'Bad' },
   { name: 'PawPrint', icon: PawPrint, label: 'Tier' },
 ]

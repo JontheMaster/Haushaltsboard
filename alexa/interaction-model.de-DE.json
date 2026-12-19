@@ -306,6 +306,31 @@
           ]
         },
         {
+          "name": "DartSchauen",
+          "slots": [],
+          "samples": [
+            "es ist zeit für dart",
+            "jetzt ist zeit für dart",
+            "zeit für dart",
+            "es ist dart zeit",
+            "dart zeit",
+            "mach dart an",
+            "dart an",
+            "mach darts an",
+            "zeit für darts",
+            "es ist zeit für darts",
+            "wir schauen dart",
+            "wir wollen dart schauen",
+            "ich will dart schauen",
+            "dart schauen",
+            "mach sport eins an",
+            "schalte auf sport eins",
+            "starte dart",
+            "die dart wm anmachen",
+            "mach die dart wm an"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
           "samples": [
             "was kann ich sagen",

@@ -373,6 +373,30 @@ async function tvCommand(type: 'playstation' | 'power_on'): Promise<Response> {
   return speak(type === 'playstation' ? 'Okay, PlayStation kommt. Viel Spaß!' : 'Okay, der Fernseher geht an.')
 }
 
+/**
+ * „Zeit für Dart“ (19.12.2026, Wunsch Jonathan): wie der Knopf „Jetzt schauen“ in der Dart-Kachel, Befehl watch_live
+ * (Fernseher an, Joyn mit dem Sport1-Livestream). Titel = heutiger Spieltag, falls einer im Spielplan steht.
+ */
+async function watchDarts(): Promise<Response> {
+  const { data: mod } = await db.from('modules').select('enabled').eq('id', 'fernseher').maybeSingle()
+  if (mod && !mod.enabled) return speak('Die Fernseher-Steuerung ist im Board ausgeschaltet.')
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())
+  const { data: day } = await db.from('darts_days').select('title').eq('day', today).limit(1).maybeSingle()
+  const raw = (day?.title as string | undefined) ?? ''
+  const dayNo = raw.match(/\bday\s+(\d+)/i)?.[1]
+  const title = /world darts championship/i.test(raw) ? `WM${dayNo ? ` · Tag ${dayNo}` : ''}` : raw || 'Dart'
+  const { error } = await db.rpc('tv_request', {
+    p_type: 'watch_live',
+    p_source: 'alexa',
+    p_payload: { provider: 'joyn', channel: 'sport1', title },
+  })
+  if (error) {
+    console.error(error)
+    return speak('Den Fernseher konnte ich gerade nicht erreichen.')
+  }
+  return speak('Okay, Dart kommt. Sport1 startet gleich, das dauert bis zu einer Minute.')
+}
+
 // ───────── Handler ─────────
 
 Deno.serve(async (req) => {
@@ -429,6 +453,8 @@ Deno.serve(async (req) => {
         return await tvCommand('playstation')
       case 'FernseherAn':
         return await tvCommand('power_on')
+      case 'DartSchauen':
+        return await watchDarts()
       case 'AMAZON.HelpIntent':
         return speak(
           'Sag einfach, was ansteht, zum Beispiel: wir müssen morgen den Müll rausbringen. Oder was fehlt: wir brauchen Milch. Oder frag: was steht heute an?',
