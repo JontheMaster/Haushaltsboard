@@ -67,16 +67,46 @@ function liveOf(inner: string): { home: number; away: number } {
   return { home, away }
 }
 
-/** Eine Zeile „3 Gian van Veen 3-0 Fred Krueger (3-0 3-0 3-0)“, „7 Luke Humphries v Owen Bates (3-0 3-2)“ (läuft) oder „2 Rob Cross v Derek Coulson“ */
+/**
+ * Eine Zeile „3 Gian van Veen 3-0 Fred Krueger (3-0 3-0 3-0)“, „7 Luke Humphries v Owen Bates (3-0 3-2)“ (läuft) oder
+ * „2 Rob Cross v Derek Coulson“. Die Nummer vorn fehlt manchmal („Kevin Doets v Connor Scutt“, 20.12.2026): dann zählt die
+ * Reihenfolge in der Session (`n` = 0, wird in sessionsOf gesetzt).
+ */
 function matchOf(line: string): Match | null {
   const inner = line.match(/\(([^)]*)\)\s*$/)?.[1] ?? null
   const clean = line.replace(/\s*\(.*\)\s*$/, '').trim()
-  const result = clean.match(/^(\d+)[.)]?\s+(.+?)\s+(\d+)\s*-\s*(\d+)\s+(.+)$/)
+  const result = clean.match(/^(?:(\d+)[.)]?\s+)?(\D.*?)\s+(\d+)\s*-\s*(\d+)\s+(\D.*)$/)
   if (result)
-    return { n: Number(result[1]), home: result[2], away: result[5], home_score: Number(result[3]), away_score: Number(result[4]), live: null }
-  const plan = clean.match(/^(\d+)[.)]?\s+(.+?)\s+(?:v|vs\.?)\s+(.+)$/i)
-  if (plan) return { n: Number(plan[1]), home: plan[2], away: plan[3], home_score: null, away_score: null, live: inner && /\d/.test(inner) ? liveOf(inner) : null }
+    return { n: Number(result[1] ?? 0), home: result[2], away: result[5], home_score: Number(result[3]), away_score: Number(result[4]), live: null }
+  const plan = clean.match(/^(?:(\d+)[.)]?\s+)?(\D.*?)\s+(?:v|vs\.?)\s+(\D.*)$/i)
+  if (plan)
+    return { n: Number(plan[1] ?? 0), home: plan[2], away: plan[3], home_score: null, away_score: null, live: inner && /\d/.test(inner) ? liveOf(inner) : null }
   return null
+}
+
+/**
+ * Die Quelle schreibt laufende Spiele manchmal schon mit Stand statt mit „v“ („Jack Drayton 2-2 Jeffrey de Graaf (…)“,
+ * 20.12.2026). Ein Stand gilt nur als Ergebnis, wenn eine Seite die Satzzahl erreicht hat, die die anderen fertigen Spiele
+ * des Tages haben (bzw. bei Gleichstand nie); sonst ist es der Zwischenstand eines laufenden Spiels.
+ */
+function settleScores(sessions: Session[]) {
+  const done = sessions.flatMap((s) => s.matches).filter((m) => m.home_score !== null && m.away_score !== null && m.home_score !== m.away_score)
+  const counts = new Map<number, number>()
+  for (const m of done) {
+    const w = Math.max(m.home_score!, m.away_score!)
+    counts.set(w, (counts.get(w) ?? 0) + 1)
+  }
+  // häufigste Siegzahl (bei Gleichstand die größere)
+  const target = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null
+  for (const m of sessions.flatMap((s) => s.matches)) {
+    if (m.home_score === null || m.away_score === null) continue
+    const tie = m.home_score === m.away_score
+    if (tie || (target !== null && Math.max(m.home_score, m.away_score) < target)) {
+      m.live = { home: m.home_score, away: m.away_score }
+      m.home_score = null
+      m.away_score = null
+    }
+  }
 }
 
 /** strResult (und zur Not die Beschreibung) in Sessions zerlegen */
@@ -100,8 +130,10 @@ function sessionsOf(day: string, result: string, description: string): Session[]
       current = { name: 'session', start: startOf(day, description), matches: [] }
       sessions.push(current)
     }
+    if (!m.n) m.n = current.matches.length + 1
     current.matches.push(m)
   }
+  settleScores(sessions)
   // Session ohne Überschrift: nach der Uhrzeit benennen (vor 17 Uhr britisch = Nachmittag)
   for (const s of sessions) {
     if (s.name !== 'session') continue
