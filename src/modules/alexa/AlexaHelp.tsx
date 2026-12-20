@@ -94,6 +94,16 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
       { say: 'es ist Zeit für Dart', does: 'Fernseher an, Joyn mit Sport1 (dauert bis zu einer Minute)' },
     ],
   },
+  {
+    title: 'Unsere Serie',
+    intent: 'SerieSchauen',
+    hint: 'Öffnet die Serie, die unter Filme → Serien auf „Schauen wir gerade“ steht, in der App eures Dienstes. Die App macht bei der nächsten Folge weiter. Ohne ausgewählte Serie sagt Alexa Bescheid.',
+    examples: [
+      { say: 'es ist Zeit für unsere Serie', does: 'Fernseher an, eure Serie startet' },
+      { say: 'spiel die nächste Folge ab', does: 'dasselbe, andere Worte' },
+      { say: 'weiterschauen', does: 'dasselbe, kurz' },
+    ],
+  },
 ]
 
 /** Alexa: was man sagen kann, mit allen eingestellten Sätzen. Ein- und ausschalten geht über die Alexa-App. */
