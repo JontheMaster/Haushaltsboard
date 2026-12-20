@@ -187,18 +187,22 @@ const ROUNDS: [RegExp, string][] = [
   [/final/i, 'Finale'],
 ]
 
-/** „Paddy Power World Darts Championship Day 4“ → „WM · Tag 4“ */
+/**
+ * „Paddy Power World Darts Championship Day 4“ → „WM · Tag 4“. Ab Runde 2 zählt die Quelle pro Runde neu
+ * („Round 2 Day 1“, 20.12.2026) → „WM · 2. Runde“ (kurz, passt in die Kachel; „Tag 1“ allein wäre falsch).
+ */
 export function eventName(title: string): string {
   const dayNo = title.match(/\bday\s+(\d+)/i)?.[1]
+  const round = title.match(/\bround\s+(\d+)/i)?.[1]
   const name = /world darts championship/i.test(title)
     ? 'WM'
     : /premier league/i.test(title)
       ? 'Premier League'
       : title
           .replace(/^(paddy power|bet365|betfred|cazoo|mr vegas|boylesports|ladbrokes|unibet)\s+/i, '')
-          .replace(/\s*\bday\s+\d+.*$/i, '')
+          .replace(/\s*\b(round\s+\d+\s*)?day\s+\d+.*$/i, '')
           .trim()
-  return dayNo ? `${name} · Tag ${dayNo}` : name
+  return round ? `${name} · ${round}. Runde` : dayNo ? `${name} · Tag ${dayNo}` : name
 }
 
 export function roundName(description: string | null): string | null {
