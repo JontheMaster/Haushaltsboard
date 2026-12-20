@@ -44,10 +44,10 @@ Payload (über `next`, Feld `payload`):
 {
   "provider": "netflix | prime | disney | joyn | ard | zdf | youtube | …",
   "service": "Netflix",
-  "url": "https://www.netflix.com/title/81457440",
-  "title": "The Playlist",
+  "url": "https://www.netflix.com/title/81738469",
+  "title": "Contra",
   "kind": "movie | show",
-  "tmdb_id": 210195,
+  "tmdb_id": 664698,
   "mode": "play | next_episode"
 }
 ```
@@ -56,3 +56,14 @@ Payload (über `next`, Feld `payload`):
 - Es kommen nur Abo-Angebote (kein Leihen/Kaufen).
 - `mode: next_episode` = Serie, die App soll dort weitermachen, wo wir aufgehört haben („Fortsetzen“). `play` = Film starten.
 - `ack` erst, wenn das Video läuft (oder mit Fehlertext). Das Board wartet bis 60 s und zählt mit.
+
+### Stand Launcher (Bericht 20.12.2026, getestet per ADB)
+
+- YouTube, ARD: Link spielt direkt (ARD beim allerersten Start einmal Anmelde-Hinweis).
+- Netflix: Titelseite zuverlässig, angefangene Titel laufen teils direkt weiter; `/watch/` hängt. Nach App-Neustart Profilauswahl, der Link geht dabei verloren. Unbekannter Titel = still die Startseite.
+- Prime: nur Titelseite nach Profilauswahl. Der Launcher drückt nie etwas (Kauf-/Abo-Falle).
+- ZDF: viele JustWatch-Links gehen nicht, dann Suche nach dem Titel. Joyn, Disney+: Links angenommen, mit echten Titeln noch ungetestet.
+- `play` und `next_episode` verhalten sich gleich. ack nach 10–15 s, `state.playback` = playing | title_page | search | app_only | browser (title_page auch, wenn eigentlich die Profilauswahl offen ist).
+- PS4 holt sich den Bildschirm: App wird bis zu zweimal neu geöffnet (auch bei watch_live), noch ungetestet.
+- Unbekannter Anbieter mit Link: „Cast Browser“. Fehlertexte: „<Dienst> ist nicht installiert“, „Unbekannter Anbieter: xyz“, „<Dienst> hat sich nicht geöffnet“.
+- Board zeigt nach dem ack: Läuft / OK drücken / Titel wählen / Im Browser, mit Hinweis darunter (`TvPlay.tsx`); Alexa sagt bei Netflix/Prime „dann einmal OK drücken“.

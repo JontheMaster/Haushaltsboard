@@ -19,7 +19,12 @@ type TvCommand = {
   acked_at: string | null
   ok: boolean | null
   error: string | null
+  /** Stand beim ack; bei watch_title `playback` = was die App getan hat (Launcher 20.12.2026) */
+  state: { playback?: Playback } | null
 }
+
+/** watch_title: playing = läuft, title_page = Titelseite offen, search = Suche offen, app_only = nur die App, browser = im Browser */
+export type Playback = 'playing' | 'title_page' | 'search' | 'app_only' | 'browser'
 
 export type TvType = 'playstation' | 'power_on' | 'watch_live'
 
@@ -33,7 +38,7 @@ let started = false
 function load() {
   Promise.all([
     supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at').eq('id', 1).maybeSingle(),
-    supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error').order('created_at', { ascending: false }).limit(5),
+    supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error, state').order('created_at', { ascending: false }).limit(5),
   ]).then(([s, c]) => {
     state = { tv: (s.data as TvState | null) ?? null, commands: (c.data as TvCommand[] | null) ?? [] }
     listeners.forEach((l) => l())
@@ -78,13 +83,13 @@ const ACK_WAIT_MS = 60_000
 export type TvCommandStatus = 'waiting' | 'delivered' | 'ok' | 'error' | 'expired' | 'timeout'
 
 /** Stand eines eben geschickten Befehls (aus den letzten 5); `waitedS` = Sekunden seit dem Abholen */
-export function useTvCommand(id: string | null): { status: TvCommandStatus; error?: string; waitedS?: number } | null {
+export function useTvCommand(id: string | null): { status: TvCommandStatus; error?: string; waitedS?: number; playback?: Playback } | null {
   const { commands } = useTv()
   const now = useNow(1_000).getTime()
   if (!id) return null
   const c = commands.find((x) => x.id === id)
   if (!c) return { status: 'waiting' }
-  if (c.acked_at) return c.ok ? { status: 'ok' } : { status: 'error', error: c.error ?? undefined }
+  if (c.acked_at) return c.ok ? { status: 'ok', playback: c.state?.playback } : { status: 'error', error: c.error ?? undefined }
   if (c.delivered_at) {
     const waited = now - Date.parse(c.delivered_at)
     return waited > ACK_WAIT_MS ? { status: 'timeout' } : { status: 'delivered', waitedS: Math.max(0, Math.round(waited / 1000)) }

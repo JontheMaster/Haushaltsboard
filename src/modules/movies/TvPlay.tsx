@@ -34,7 +34,21 @@ function useTvPlay(movieId: string | null, service: string | null): Play {
   const ok = cmd?.status === 'ok'
   const bad = !!failed || cmd?.status === 'error' || cmd?.status === 'expired' || cmd?.status === 'timeout'
   const done = ok || bad
-  // Rückmeldung 10 s stehen lassen (Fehler mit Text 15 s), dann wieder der Knopf
+  // Was die App getan hat (Launcher 20.12.2026): nur YouTube/ARD spielen sicher von selbst; Netflix/Prime zeigen die
+  // Titelseite (der Launcher drückt nie selbst, bei Prime wäre OK eine Kauf-/Abo-Falle), ZDF oft nur die Suche.
+  const pb = ok ? cmd?.playback : undefined
+  const app = service2 ?? 'Die App'
+  const pbHint =
+    pb === 'title_page'
+      ? `${app} zeigt die Titelseite. Einmal OK auf der Fernbedienung, meist steht „Fortsetzen“ schon da. Fragt ${app} nach dem Profil, erst das Profil wählen, dann den Titel suchen.`
+      : pb === 'search'
+        ? `${app} hat die Suche geöffnet, den Titel bitte dort auswählen.`
+        : pb === 'app_only'
+          ? `${app} ist offen, den Titel bitte selbst auswählen.`
+          : pb === 'browser'
+            ? 'Der Titel ist im Browser des Fernsehers offen.'
+            : undefined
+  // Rückmeldung 10 s stehen lassen (Fehler und Hinweise 15 s), dann wieder der Knopf
   useEffect(() => {
     if (!done && !psWarn) return
     const t = setTimeout(
@@ -43,23 +57,28 @@ function useTvPlay(movieId: string | null, service: string | null): Play {
         setFailed(null)
         setPsWarn(false)
       },
-      failed ? 15_000 : 10_000,
+      failed || pbHint ? 15_000 : 10_000,
     )
     return () => clearTimeout(t)
-  }, [done, psWarn, failed])
+  }, [done, psWarn, failed, pbHint])
   const busy = sending || (!!cmd && !done)
-  const label = psWarn ? 'Erst PS aus' : ok ? 'Läuft' : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : busy ? 'Weckt …' : null
+  // kurz, was jetzt zu tun ist (der runde Knopf hat keinen Platz für den Hinweis)
+  const okLabel = !pb || pb === 'playing' ? 'Läuft' : pb === 'title_page' ? 'OK drücken' : pb === 'browser' ? 'Im Browser' : 'Titel wählen'
+  !pb || pb === 'playing' ? 'Läuft' : pb === 'title_page' ? 'Titelseite' : pb === 'search' ? 'Suche offen' : pb === 'browser' ? 'Im Browser' : 'App offen'
+  const label = psWarn ? 'Erst PS aus' : ok ? okLabel : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : busy ? 'Weckt …' : null
   const hint = psWarn
     ? 'Die PlayStation ist an und holt sich den Fernseher zurück.'
     : failed
       ? failed
-      : bad
-        ? cmd?.status === 'error'
-          ? `Fernseher: ${cmd.error ?? 'Fehler'}`
-          : 'Keine Rückmeldung vom Fernseher.'
-        : cmd?.status === 'delivered'
-          ? `${service2 ?? 'Die App'} startet, das dauert bis zu einer Minute.`
-          : undefined
+      : pbHint
+        ? pbHint
+        : bad
+          ? cmd?.status === 'error'
+            ? `Fernseher: ${cmd.error ?? 'Fehler'}`
+            : 'Keine Rückmeldung vom Fernseher.'
+          : cmd?.status === 'delivered'
+            ? `${service2 ?? 'Die App'} startet, das dauert bis zu einer Minute.`
+            : undefined
   return {
     available: !!enabled?.has('fernseher') && !!movieId,
     busy,

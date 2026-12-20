@@ -409,7 +409,9 @@ async function watchSeries(): Promise<Response> {
   if (!m) return speak('Ihr habt noch keine Serie ausgewählt. Das geht im Board unter Filme, Serien.')
   const r = await playOnTv(db, m.id, 'alexa')
   if (!r.ok) return speak(r.message)
-  return speak(`Okay, ${r.title} kommt. ${r.service} startet gleich auf dem Fernseher.`)
+  // Netflix und Prime öffnen nur die Titelseite, der Launcher drückt dort nichts (Bericht Launcher 20.12.2026)
+  const press = /netflix|prime|amazon/i.test(r.service ?? '') ? ' Dann einmal OK drücken, meist steht Fortsetzen schon da.' : ''
+  return speak(`Okay, ${r.title} kommt. ${r.service} startet gleich auf dem Fernseher.${press}`)
 }
 
 // ───────── Handler ─────────

@@ -97,7 +97,7 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
   {
     title: 'Unsere Serie',
     intent: 'SerieSchauen',
-    hint: 'Öffnet die Serie, die unter Filme → Serien auf „Schauen wir gerade“ steht, in der App eures Dienstes. Die App macht bei der nächsten Folge weiter. Ohne ausgewählte Serie sagt Alexa Bescheid.',
+    hint: 'Öffnet die Serie, die unter Filme → Serien auf „Schauen wir gerade“ steht, in der App eures Dienstes. YouTube und ARD spielen von selbst; Netflix und Prime zeigen die Seite der Serie, dann einmal OK drücken (meist steht „Fortsetzen“ schon da). Ohne ausgewählte Serie sagt Alexa Bescheid.',
     examples: [
       { say: 'es ist Zeit für unsere Serie', does: 'Fernseher an, eure Serie startet' },
       { say: 'spiel die nächste Folge ab', does: 'dasselbe, andere Worte' },
