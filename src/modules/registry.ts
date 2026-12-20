@@ -30,6 +30,7 @@ import {
   UtensilsCrossed,
   Wifi,
   Zap,
+  Tv,
 } from 'lucide-react'
 import { WidgetSettings } from './widget/WidgetSettings'
 import { FilmHeader } from './movies/FilmHeader'
@@ -39,6 +40,7 @@ import { DartPhoneTile, DartWallTile, useDartShow } from './darts/DartTile'
 import { TvSettings } from './tv/Playstation'
 import { DominionHeader, DominionSettings, DominionTile } from './dominion/DominionTile'
 import { FilmSettings } from './movies/FilmSettings'
+import { SeriesTile } from './movies/Series'
 import { FilmsTile } from './movies/FilmsTile'
 import { FinanceSettings } from './finance/FinanceSettings'
 import { DepotTile } from './finance/DepotCharts'
@@ -252,13 +254,16 @@ export const MODULES: ModuleDef[] = [
   {
     id: 'filme',
     title: 'Filme',
-    description: 'Gemeinsame Merkliste, Zufall für den Filmabend, Sterne danach',
+    description: 'Gemeinsame Merkliste, Serien, Zufall für den Filmabend, Sterne danach',
     icon: Clapperboard,
     phase: 7,
     sizes: [],
     Header: FilmHeader,
     Settings: FilmSettings,
-    phoneTiles: [{ id: 'merkliste', title: 'Filme', description: 'Zuletzt gesehen und neu auf der Merkliste', icon: Clapperboard, Tile: FilmsTile }],
+    phoneTiles: [
+      { id: 'merkliste', title: 'Filme', description: 'Zuletzt gesehen und neu auf der Merkliste', icon: Clapperboard, Tile: FilmsTile },
+      { id: 'serie', title: 'Unsere Serie', description: 'Die Serie, die ihr gerade schaut, mit „Nächste Folge“ am Fernseher', icon: Tv, Tile: SeriesTile },
+    ],
   },
   // Ast im Wohnzimmer (Tapo, Zustand per Alexa-Routine): kleiner Zweig unten links an Wand und Handy (AstCorner), solange er an ist
   // Fernseher (14.12.2026, docs/fernseher-steuerung.md): PlayStation-Modus über den Fernseh-Launcher, Hinweis unten rechts (PlaystationCorner)

@@ -12,7 +12,18 @@ import { PosterImage } from './Poster'
  * Filme → Vorschläge (26.10.2026): „Neu für euch“ (neu bei euren Diensten, bald im Kino) und „Passt zu euch“
  * (aus euren Sternen und Merkliste-Stimmen, mit Grund). Merken → Merkliste, Kein Interesse → kommt nicht wieder.
  */
-export function Suggestions({ wall, showToast, onOpenMovie }: { wall: boolean; showToast: (m: string) => void; onOpenMovie: (id: string) => void }) {
+export function Suggestions({
+  wall,
+  showToast,
+  onOpenMovie,
+  series = false,
+}: {
+  wall: boolean
+  showToast: (m: string) => void
+  onOpenMovie: (id: string) => void
+  /** Serien-Bereich: nur Serien („Passt zu euren Serien“ und neue Serien bei euren Diensten) */
+  series?: boolean
+}) {
   const { list, reload, busy } = useSuggestions(true)
   const { me } = useMembers()
   const [open, setOpen] = useState<Suggestion | null>(null)
@@ -42,17 +53,22 @@ export function Suggestions({ wall, showToast, onOpenMovie }: { wall: boolean; s
     reload()
   }
 
-  const shown = (list ?? []).filter((s) => !pending.has(s.id))
+  // Serien-Vorschläge stehen im Bereich Serien, nicht unter Vorschläge
+  const shown = (list ?? []).filter((s) => !pending.has(s.id) && (series ? s.kind === 'tv' && s.section !== 'passt' : s.section !== 'serie'))
   const neu = shown.filter((s) => s.section === 'neu')
-  const passt = shown.filter((s) => s.section === 'passt')
+  const passt = shown.filter((s) => s.section === (series ? 'serie' : 'passt'))
 
   if (list === null || (busy && !shown.length))
-    return <p className="text-body text-ink-muted">{busy ? 'Suche passende Filme und Serien …' : 'Einen Moment …'}</p>
+    return <p className="text-body text-ink-muted">{busy ? (series ? 'Suche passende Serien …' : 'Suche passende Filme und Serien …') : 'Einen Moment …'}</p>
 
   if (!shown.length)
     return (
       <EmptyFigure wall={wall}>
-        <p className="text-body text-ink-muted">Gerade keine Vorschläge. Merkt und bewertet ein paar Filme, dann wird es persönlicher.</p>
+        <p className="text-body text-ink-muted">
+          {series
+            ? 'Noch keine Serien-Vorschläge. Wählt eure Serie oder merkt ein paar Serien, dann kommen passende.'
+            : 'Gerade keine Vorschläge. Merkt und bewertet ein paar Filme, dann wird es persönlicher.'}
+        </p>
       </EmptyFigure>
     )
 
@@ -67,13 +83,19 @@ export function Suggestions({ wall, showToast, onOpenMovie }: { wall: boolean; s
   return (
     <div className={wall ? 'min-h-0 flex-1 overflow-y-auto hb-scroll-quiet' : ''}>
       <div className="flex flex-col gap-5">
+        {series && passt.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <h3 className="hb-sugg-head">Passt zu euren Serien</h3>
+            {grid(passt)}
+          </section>
+        )}
         {neu.length > 0 && (
           <section className="flex flex-col gap-3">
-            <h3 className="hb-sugg-head">Neu für euch</h3>
+            <h3 className="hb-sugg-head">{series ? 'Neue Serien bei euren Diensten' : 'Neu für euch'}</h3>
             {grid(neu)}
           </section>
         )}
-        {passt.length > 0 && (
+        {!series && passt.length > 0 && (
           <section className="flex flex-col gap-3">
             <h3 className="hb-sugg-head">Passt zu euch</h3>
             {grid(passt)}
@@ -81,7 +103,7 @@ export function Suggestions({ wall, showToast, onOpenMovie }: { wall: boolean; s
         )}
         <p className="flex items-center gap-2 text-label text-ink-muted">
           <Icon icon={Sparkles} size={16} />
-          Aus euren Sternen und Stimmen, neu jeden Montag. Daten von TMDB.
+          {series ? 'Aus eurer Serie, geschauten und gemerkten Serien, neu jeden Montag.' : 'Aus euren Sternen und Stimmen, neu jeden Montag.'} Daten von TMDB.
         </p>
       </div>
       {open && <SuggestionSheet s={open} wall={wall} onClose={() => setOpen(null)} onKeep={() => keep(open)} onDismiss={() => dismiss(open)} />}
@@ -112,7 +134,19 @@ function SuggestionCard({ s, onOpen, onKeep, onDismiss }: { s: Suggestion; onOpe
   )
 }
 
-function SuggestionSheet({ s, wall, onClose, onKeep, onDismiss }: { s: Suggestion; wall: boolean; onClose: () => void; onKeep: () => void; onDismiss: () => void }) {
+function SuggestionSheet({
+  s,
+  wall,
+  onClose,
+  onKeep,
+  onDismiss,
+}: {
+  s: Suggestion
+  wall: boolean
+  onClose: () => void
+  onKeep: () => void
+  onDismiss: () => void
+}) {
   const meta = [s.year, s.kind === 'tv' ? 'Serie' : 'Film'].filter(Boolean).join(' · ')
   return (
     <Sheet title="Vorschlag" onClose={onClose} wide={wall}>

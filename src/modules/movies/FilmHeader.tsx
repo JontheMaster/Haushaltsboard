@@ -7,6 +7,7 @@ import { useMembers } from '../../lib/members'
 import { berlinHHMM, useNow } from '../../lib/time'
 import { cancelNight, currentNight, openFilms, rate, ratingsDue, useMovieStore, type Movie, type Watched } from './movieStore'
 import { PosterImage, Stars } from './Poster'
+import { TvPlayButton, TvPlayRound } from './TvPlay'
 
 /**
  * Karte oben (Wand-Kopfzeile, Handy-Start), zählt im Kopfzeilen-Platz wie Essen:
@@ -43,7 +44,16 @@ function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; varia
   const done = now > Date.parse(w.ends_at)
   return (
     <>
-      <button type="button" className="hb-meal-card hb-slot-item" data-kind="meal" onClick={() => setOpen(true)} aria-label={`Filmabend: ${movie.title}`}>
+      {/* div statt button: darin sitzt der Fernseher-Knopf (Knopf im Knopf geht nicht) */}
+      <div
+        role="button"
+        tabIndex={0}
+        className="hb-meal-card hb-slot-item"
+        data-kind="meal"
+        onClick={() => setOpen(true)}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setOpen(true)}
+        aria-label={`Filmabend: ${movie.title}`}
+      >
         <PosterImage path={movie.poster_path} title="" size="w92" className="hb-meal-card-img !w-[44px] !h-[64px] flex-none" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="hb-meal-card-when">
@@ -53,7 +63,8 @@ function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; varia
           <span className="hb-meal-card-title">{movie.title}</span>
         </span>
         {w.service && variant === 'wall' && <span className="hb-meal-card-go">{w.service}</span>}
-      </button>
+        {!done && <TvPlayRound movieId={movie.id} service={w.service} what={movie.kind === 'tv' ? 'Nächste Folge' : `${movie.title} starten`} />}
+      </div>
       {open && (
         <Sheet title="Filmabend" onClose={() => setOpen(false)}>
           <p className="text-body text-ink">
@@ -61,6 +72,9 @@ function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; varia
             {w.service ? ` auf ${w.service}` : ''}, fertig um {berlinHHMM(w.ends_at)}.
           </p>
           <div className="flex flex-wrap gap-2">
+            <TvPlayButton movieId={movie.id} service={w.service}>
+              {movie.kind === 'tv' ? 'Nächste Folge am Fernseher' : 'Am Fernseher starten'}
+            </TvPlayButton>
             {variant === 'phone' && (
               <Button
                 icon={<Icon icon={ChevronRight} size={18} />}

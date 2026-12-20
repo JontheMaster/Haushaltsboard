@@ -331,6 +331,37 @@
           ]
         },
         {
+          "name": "SerieSchauen",
+          "slots": [],
+          "samples": [
+            "es ist zeit für unsere serie",
+            "zeit für unsere serie",
+            "jetzt ist zeit für unsere serie",
+            "es ist serien zeit",
+            "serien zeit",
+            "spiel die nächste folge unserer serie ab",
+            "spiel die nächste folge ab",
+            "spiele die nächste folge ab",
+            "spiele die nächste folge unserer serie ab",
+            "spiel die nächste folge",
+            "nächste folge",
+            "die nächste folge",
+            "nächste folge bitte",
+            "mach die nächste folge an",
+            "starte die nächste folge",
+            "starte unsere serie",
+            "mach unsere serie an",
+            "spiel unsere serie",
+            "spiel unsere serie ab",
+            "wir schauen unsere serie",
+            "wir wollen unsere serie schauen",
+            "wir wollen weiterschauen",
+            "weiterschauen",
+            "unsere serie weiterschauen",
+            "mach mit unserer serie weiter"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
           "samples": [
             "was kann ich sagen",

@@ -7,12 +7,14 @@
 //   POST { action: 'refresh', id }       → Daten und Streaming eines Films neu holen
 //   POST { action: 'providers' }         → Streamingdienste in Deutschland (für die Einstellungen)
 //   POST { action: 'tonight' }           → laufender Filmabend mit Angeboten (Fernseh-Launcher, immer JSON)
+//   POST { action: 'play', id | current } → Film/Serie am Fernseher öffnen (Befehl watch_title, nur eigene Abos)
 //   POST { action: 'suggest' }           → Vorschläge neu rechnen (höchstens alle 6 Std; montags im weekly immer)
 //   POST { action: 'weekly' } + x-cron-key → einmal pro Woche: Streaming prüfen, „jetzt bei …“ melden, alte Daten auffrischen
 // Authorization: Bearer nfc_<Token> (Kurzbefehl) oder die Anmeldung der App. Mit Token kommt die Antwort als Text.
 // Secret TMDB_API_KEY = „API Read Access Token“ von themoviedb.org.
 import { adminClient, corsHeaders, json, memberId } from '../_shared/http.ts'
 import { APP_URL, phonesOf, pushTo } from '../_shared/push.ts'
+import { norm, playOnTv, rankedOffers, serviceKey, TITLE_COLUMNS, type TitleRow } from '../_shared/movieOffers.ts'
 
 async function sha256Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
@@ -119,6 +121,19 @@ async function details(kind: Kind, id: number) {
     prices_checked_at: new Date().toISOString(),
     providers_checked_at: new Date().toISOString(),
     details_at: new Date().toISOString(),
+    tv_info: kind === 'tv' ? tvInfoOf(d) : null,
+  }
+}
+
+/** Staffel-Stand einer Serie (für „Neue Staffel“ in Serien) */
+function tvInfoOf(d: any) {
+  const ep = (e: any) => (e ? { season: e.season_number, episode: e.episode_number, air_date: e.air_date ?? null } : null)
+  return {
+    seasons: d.number_of_seasons ?? null,
+    status: d.status ?? null,
+    last: ep(d.last_episode_to_air),
+    next: ep(d.next_episode_to_air),
+    checked_at: new Date().toISOString(),
   }
 }
 
@@ -217,15 +232,6 @@ async function vote(movieId: string, member: string) {
 }
 
 // ───────── Links und Text erkennen ─────────
-
-const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
 
 /** Trailer-Titel und Seitentitel aufräumen: „DUNE: PART TWO | Official Trailer 3 (2024)“ → „DUNE: PART TWO“ */
 function cleanTitle(s: string): { q: string; year: number | null } {
@@ -390,11 +396,6 @@ async function share(member: string, input: string): Promise<AddResult> {
 
 // ───────── Wöchentlich: Streaming prüfen ─────────
 
-const serviceKey = (s: string) =>
-  norm(s)
-    .replace(/\b(plus|with ads|mit werbung|basic|standard)\b/g, '')
-    .replace(/\s+/g, '')
-
 function onOurs(p: Providers, services: string[]): string[] {
   // Name des eigenen Dienstes, nicht der Variante („Netflix Standard with Ads“ → „Netflix“)
   return services.filter((s) => (p.flatrate ?? []).some((f) => serviceKey(f.name).startsWith(serviceKey(s))))
@@ -446,6 +447,18 @@ async function weekly() {
     }
   }
 
+  // Serien: Staffel-Stand jede Woche (neue Staffel), außer verworfene
+  for (const m of (movies ?? []).filter((x) => x.kind === 'tv' && x.status !== 'verworfen')) {
+    try {
+      await db
+        .from('movies')
+        .update({ tv_info: tvInfoOf(await tmdb(`/tv/${m.tmdb_id}`)) })
+        .eq('id', m.id)
+    } catch (e) {
+      console.error('Serie nicht geprüft', m.id, e)
+    }
+  }
+
   function collect(m: { id: string; title: string }, before: Providers, after: Providers) {
     const was = new Set(onOurs(before ?? {}, services))
     const now = onOurs(after ?? {}, services).filter((s) => !was.has(s))
@@ -486,7 +499,19 @@ async function weekly() {
 const SUGGEST_MIN_GAP_MS = 6 * 3600_000
 const MONTHS_DE = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.']
 
-type Pick = { kind: Kind; tmdb_id: number; section: 'neu' | 'passt'; title: string; year: number | null; poster_path: string | null; overview: string; genre_ids: number[]; rating_tmdb: number | null; reason: string; score: number }
+type Pick = {
+  kind: Kind
+  tmdb_id: number
+  section: 'neu' | 'passt' | 'serie'
+  title: string
+  year: number | null
+  poster_path: string | null
+  overview: string
+  genre_ids: number[]
+  rating_tmdb: number | null
+  reason: string
+  score: number
+}
 
 function pickOf(r: any, kind: Kind, section: Pick['section'], reason: string, score: number): Pick {
   return {
@@ -504,13 +529,13 @@ function pickOf(r: any, kind: Kind, section: Pick['section'], reason: string, sc
   }
 }
 
-async function suggest(force = false): Promise<{ passt: number; neu: number; skipped?: boolean }> {
+async function suggest(force = false): Promise<{ passt: number; neu: number; serie?: number; skipped?: boolean }> {
   const { data: mod } = await db.from('modules').select('config').eq('id', 'filme').maybeSingle()
   const config = (mod?.config ?? {}) as { services?: string[]; rent_services?: string[]; suggest_at?: string }
   if (!force && config.suggest_at && Date.now() - Date.parse(config.suggest_at) < SUGGEST_MIN_GAP_MS) return { passt: 0, neu: 0, skipped: true }
 
   const [{ data: movies }, { data: votes }, { data: watched }, { data: dismissed }, { data: members }] = await Promise.all([
-    db.from('movies').select('id, kind, tmdb_id, title, status, genre_ids').not('tmdb_id', 'is', null),
+    db.from('movies').select('id, kind, tmdb_id, title, status, genre_ids, watching_since').not('tmdb_id', 'is', null),
     db.from('movie_votes').select('movie_id, want'),
     db.from('movie_watched').select('movie_id, ratings'),
     db.from('movie_dismissed').select('kind, tmdb_id'),
@@ -538,8 +563,53 @@ async function suggest(force = false): Promise<{ passt: number; neu: number; ski
   const seeds = [...weight.entries()]
     .map(([id, w]) => ({ m: byId.get(id), w }))
     .filter((x): x is { m: NonNullable<typeof x.m>; w: number } => !!x.m && x.m.status !== 'verworfen' && x.w !== 0)
-  const positive = seeds.filter((x) => x.w > 0).sort((a, b) => b.w - a.w).slice(0, 12)
-  const negative = seeds.filter((x) => x.w < 0).sort((a, b) => a.w - b.w).slice(0, 4)
+  const positive = seeds
+    .filter((x) => x.w > 0)
+    .sort((a, b) => b.w - a.w)
+    .slice(0, 12)
+  const negative = seeds
+    .filter((x) => x.w < 0)
+    .sort((a, b) => a.w - b.w)
+    .slice(0, 4)
+
+  // „Serien für euch“ (20.12.2026): Empfehlungen zu eurer aktuellen Serie, fertig geschauten und gemerkten Serien.
+  // Serien haben keine Sterne: aktuelle zählt am meisten, geschaute mittel, gemerkte nach Stimmen.
+  const serieSeeds = (movies ?? [])
+    .filter((m) => m.kind === 'tv' && m.status !== 'verworfen')
+    .map((m) => ({ m, w: (m.watching_since ? 3 : m.status === 'gesehen' ? 1.5 : 0) + (weight.get(m.id) ?? 0) }))
+    .filter((x) => x.w > 0)
+    .sort((a, b) => b.w - a.w)
+    .slice(0, 10)
+  const serieFound = new Map<number, { r: any; score: number; because: { title: string; w: number; now: boolean } }>()
+  for (const { m, w } of serieSeeds) {
+    try {
+      const data = await tmdb(`/tv/${m.tmdb_id}/recommendations`, { page: '1' })
+      ;(data.results ?? []).slice(0, 20).forEach((r: any, i: number) => {
+        if (known.has(`tv:${r.id}`) || r.adult) return
+        const hit = serieFound.get(r.id) ?? { r, score: 0, because: { title: m.title, w, now: !!m.watching_since } }
+        hit.score += w * (1 - i / 40)
+        if (w > hit.because.w) hit.because = { title: m.title, w, now: !!m.watching_since }
+        serieFound.set(r.id, hit)
+      })
+    } catch (e) {
+      console.error('Serien-Empfehlungen fehlen', m.title, e)
+    }
+  }
+  const perSerie = new Map<string, number>()
+  const serie: Pick[] = [...serieFound.values()]
+    .filter((h) => h.r.vote_count >= 100 && h.r.vote_average >= 6.5)
+    .sort((a, b) => b.score - a.score)
+    .filter((h) => {
+      const n = (perSerie.get(h.because.title) ?? 0) + 1
+      perSerie.set(h.because.title, n)
+      return n <= 4
+    })
+    .slice(0, 18)
+    .map((h) =>
+      pickOf(h.r, 'tv', 'serie', h.because.now ? `Weil ihr ${h.because.title} schaut` : `Weil ihr ${h.because.title} mögt`, Math.round(h.score * 100) / 100),
+    )
+  // nicht doppelt in „Passt zu euch“
+  serie.forEach((p) => known.add(`tv:${p.tmdb_id}`))
 
   // „Passt zu euch“: Empfehlungen der Lieblingsfilme, je öfter und je weiter oben, desto besser
   const found = new Map<string, { r: any; kind: Kind; score: number; because: { title: string; w: number } | null }>()
@@ -576,7 +646,10 @@ async function suggest(force = false): Promise<{ passt: number; neu: number; ski
   // Lieblings-Genres aus den positiven Filmen (für „Neu für euch“)
   const genreScore = new Map<number, number>()
   for (const { m, w } of positive) for (const g of (m.genre_ids ?? []) as number[]) genreScore.set(g, (genreScore.get(g) ?? 0) + w)
-  const topGenres = [...genreScore.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([g]) => g)
+  const topGenres = [...genreScore.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([g]) => g)
 
   // „Neu für euch“: neu bei euren Abo-Diensten (Filme der letzten 6 Monate, Serien aus dem letzten Jahr)
   // nur Abos: Leihdienste (Einstellung „Zum Leihen“) haben keine Flatrate
@@ -634,7 +707,7 @@ async function suggest(force = false): Promise<{ passt: number; neu: number; ski
   }
 
   // ersetzen: Bestehende behalten ihr created_at (für „X neue Vorschläge“), Weggefallene verschwinden
-  const rows = [...passt, ...neu.sort((a, b) => b.score - a.score).slice(0, 24)].filter((p) => p.title)
+  const rows = [...serie, ...passt, ...neu.sort((a, b) => b.score - a.score).slice(0, 24)].filter((p) => p.title)
   if (rows.length) {
     const { error } = await db.from('movie_suggestions').upsert(rows, { onConflict: 'kind,tmdb_id' })
     if (error) throw error
@@ -643,76 +716,16 @@ async function suggest(force = false): Promise<{ passt: number; neu: number; ski
   const { data: old } = await db.from('movie_suggestions').select('id, kind, tmdb_id')
   const gone = (old ?? []).filter((o) => !keep.has(`${o.kind}:${o.tmdb_id}`)).map((o) => o.id)
   if (gone.length) await db.from('movie_suggestions').delete().in('id', gone)
-  await db.from('modules').update({ config: { ...(mod?.config ?? {}), suggest_at: new Date().toISOString() } }).eq('id', 'filme')
-  return { passt: passt.length, neu: rows.length - passt.length }
+  await db
+    .from('modules')
+    .update({ config: { ...(mod?.config ?? {}), suggest_at: new Date().toISOString() } })
+    .eq('id', 'filme')
+  return { passt: passt.length, neu: rows.length - passt.length - serie.length, serie: serie.length }
 }
 
 // ───────── Heute Abend (Fernseh-Launcher, 24.10.2026) ─────────
 // Der Launcher fragt höchstens einmal pro Minute { action: 'tonight' } und zeigt den laufenden Filmabend mit Knopf zur App.
-// Angebote mit direkten Anbieter-Links kommen (inoffiziell) von JustWatch, 6 Std in movies.offers gemerkt.
-type Offer = { provider: string; service: string; kind: 'flatrate' | 'rent' | 'buy'; price?: number; url: string | null }
-const OFFERS_MAX_AGE_MS = 6 * 3600_000
-const PROVIDERS: [RegExp, string][] = [
-  [/^netflix/, 'netflix'],
-  [/^amazonprime/, 'prime'],
-  [/^disneyplus/, 'disney'],
-  [/^joynde/, 'joyn'],
-  [/^(daserstemediathek|ardplus|ardmediathek)$/, 'ard'],
-  [/^zdf$/, 'zdf'],
-  [/^youtube/, 'youtube'],
-  [/^amazon$/, 'amazon'],
-]
-
-function providerKey(technical: string, kind: Offer['kind']): string {
-  const key = PROVIDERS.find(([re]) => re.test(technical))?.[1] ?? technical
-  return key === 'amazon' ? `amazon_${kind}` : key
-}
-
-/** Tracking-Zusätze aus Anbieter-Links entfernen (der Link selbst bleibt direkt beim Anbieter) */
-function cleanUrl(url: string | null): string | null {
-  if (!url) return null
-  try {
-    const u = new URL(url)
-    // Prime Video / Amazon: Format, das die Fernseh-App versteht (Wunsch Launcher 24.10.2026)
-    const gti = u.searchParams.get('gti') ?? url.match(/amzn1\.dv\.gti\.[0-9a-f-]+/i)?.[0]
-    if (/amazon\.|primevideo\./.test(u.hostname) && gti) return `https://app.primevideo.com/detail?gti=${gti}`
-    for (const k of [...u.searchParams.keys()]) if (/^(at|ct|itscg|itsct|tag|ref|utm_.*)$/i.test(k)) u.searchParams.delete(k)
-    return u.toString()
-  } catch {
-    return url
-  }
-}
-
-/** Alle Angebote in Deutschland (ohne DVD/Blu-ray), pro Anbieter und Art das günstigste; null = bei JustWatch nicht gefunden */
-async function offersFor(kind: Kind, tmdbId: number, title: string): Promise<Offer[] | null> {
-  const query = `query($q:String!){popularTitles(country:DE,first:6,filter:{searchQuery:$q}){edges{node{objectType content(country:DE,language:"de"){externalIds{tmdbId}} offers(country:DE,platform:WEB,filter:{monetizationTypes:[FLATRATE,FREE,ADS,RENT,BUY]}){monetizationType retailPriceValue presentationType standardWebURL package{clearName technicalName}}}}}}`
-  const resp = await fetch('https://apis.justwatch.com/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...UA },
-    body: JSON.stringify({ query, variables: { q: title } }),
-    signal: AbortSignal.timeout(8_000),
-  })
-  if (!resp.ok) return null
-  const data = await resp.json()
-  const type = kind === 'tv' ? 'SHOW' : 'MOVIE'
-  const node = (data?.data?.popularTitles?.edges ?? [])
-    .map((e: any) => e.node)
-    .find((n: any) => n?.objectType === type && String(n?.content?.externalIds?.tmdbId) === String(tmdbId))
-  if (!node) return null
-  const best = new Map<string, Offer>()
-  for (const o of node.offers ?? []) {
-    if (['DVD', 'BLURAY'].includes(o.presentationType) || !o.package?.technicalName) continue
-    const k: Offer['kind'] = o.monetizationType === 'RENT' ? 'rent' : o.monetizationType === 'BUY' ? 'buy' : 'flatrate'
-    const price = Number(o.retailPriceValue) || undefined
-    const offer: Offer = { provider: providerKey(o.package.technicalName, k), service: o.package.clearName, kind: k, url: cleanUrl(o.standardWebURL ?? null) }
-    if (k !== 'flatrate') offer.price = price
-    const id = `${offer.provider}|${k}`
-    const cur = best.get(id)
-    if (!cur || (k !== 'flatrate' && (offer.price ?? Infinity) < (cur.price ?? Infinity))) best.set(id, offer)
-  }
-  return [...best.values()]
-}
-
+// Angebote und Links: _shared/movieOffers.ts (auch für „am Fernseher öffnen“).
 async function tonight() {
   const now = Date.now()
   const { data: w } = await db
@@ -724,54 +737,10 @@ async function tonight() {
     .limit(1)
     .maybeSingle()
   if (!w) return { movie: null }
-  const { data: m } = await db
-    .from('movies')
-    .select('id, kind, tmdb_id, title, original_title, year, poster_path, providers, offers, offers_checked_at')
-    .eq('id', w.movie_id)
-    .maybeSingle()
+  const { data: m } = await db.from('movies').select(TITLE_COLUMNS).eq('id', w.movie_id).maybeSingle()
   if (!m) return { movie: null }
-
-  let offers = (m.offers ?? null) as Offer[] | null
-  const stale = !m.offers_checked_at || now - Date.parse(m.offers_checked_at) > OFFERS_MAX_AGE_MS
-  if (stale && m.tmdb_id) {
-    const fresh = await offersFor(m.kind as Kind, m.tmdb_id, m.title)
-      .then((r) => (r === null && m.original_title && m.original_title !== m.title ? offersFor(m.kind as Kind, m.tmdb_id!, m.original_title) : r))
-      .catch(() => null)
-    if (fresh) offers = fresh
-    await db.from('movies').update({ offers, offers_checked_at: new Date().toISOString() }).eq('id', m.id)
-  }
-  // JustWatch nicht erreichbar: Abo-Dienste aus TMDB, ohne Link (der Launcher öffnet dann nur die App)
-  if (!offers?.length) {
-    offers = ((m.providers as Providers)?.flatrate ?? []).map((p) => ({
-      provider: providerKey(serviceKey(p.name), 'flatrate'),
-      service: p.name,
-      kind: 'flatrate' as const,
-      url: null,
-    }))
-  }
-
-  const { data: mod } = await db.from('modules').select('config').eq('id', 'filme').maybeSingle()
-  const config = (mod?.config ?? {}) as { services?: string[]; rent_services?: string[] }
-  const services = config.services ?? ['Netflix', 'Amazon Prime Video', 'Disney Plus', 'Joyn', 'ARD Mediathek', 'ZDF']
-  const rentServices = config.rent_services ?? ['Amazon Video', 'YouTube']
-  // Abos, die wir haben: der beim Filmabend gewählte Dienst zuerst, dann wie in den Einstellungen
-  const order = [...(w.service ? [w.service] : []), ...services.filter((s) => s !== w.service)]
-  const result: Offer[] = []
-  const seen = new Set<string>()
-  const push = (o: Offer, service: string) => {
-    if (seen.has(`${o.provider}|${o.kind}`)) return
-    seen.add(`${o.provider}|${o.kind}`)
-    result.push({ ...o, service })
-  }
-  for (const s of order) {
-    for (const o of offers.filter((x) => x.kind === 'flatrate' && serviceKey(x.service).startsWith(serviceKey(s)))) push(o, s)
-  }
-  for (const kind of ['rent', 'buy'] as const) {
-    offers
-      .filter((x) => x.kind === kind && rentServices.some((s) => norm(x.service) === norm(s)))
-      .sort((a, b) => (a.price ?? 0) - (b.price ?? 0))
-      .forEach((o) => push(o, o.service))
-  }
+  // der beim Filmabend gewählte Dienst zuerst
+  const result = await rankedOffers(db, m as TitleRow, w.service)
 
   return {
     id: w.id,
@@ -886,6 +855,16 @@ Deno.serve(async (req) => {
     if (action === 'suggest') {
       // App öffnet „Vorschläge“: neu rechnen, wenn es noch keine gibt oder die letzten älter als 6 Std sind
       return reply({ ok: true, ...(await suggest(body.force === true)) })
+    }
+    if (action === 'play') {
+      // Film/Serie am Fernseher öffnen (Wunsch Jonathan 20.12.2026); current = die Serie, die ihr gerade schaut
+      let id = str(body.id)
+      if (!id && body.current) {
+        const { data } = await db.from('movies').select('id').not('watching_since', 'is', null).maybeSingle()
+        id = data?.id ?? ''
+      }
+      if (!id) return reply({ ok: false, message: 'Keine Serie ausgewählt.' }, 404)
+      return reply(await playOnTv(db, id, 'app', str(body.service) || null))
     }
     if (action === 'providers') {
       const data = await tmdb('/watch/providers/movie', { watch_region: 'DE' })

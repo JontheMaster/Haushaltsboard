@@ -12,6 +12,7 @@ import {
   ourServices,
   pickWeighted,
   runtimeLabel,
+  setWatching,
   startNight,
   TIMES,
   timeFits,
@@ -70,6 +71,8 @@ export function Roulette({ onClose, showToast }: { onClose: () => void; showToas
   async function watch(m: Movie) {
     setBusy(true)
     const ok = await startNight(m, ourServices(m, services)[0] ?? null, me.id)
+    // Serie aus dem Zufall: wird gleich eure aktuelle Serie (für „Nächste Folge“ und Alexa)
+    if (ok && m.kind === 'tv') await setWatching(m.id)
     setBusy(false)
     if (!ok) return showToast('Hat nicht geklappt.')
     showToast(`Viel Spaß mit ${m.title}`)

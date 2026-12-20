@@ -33,3 +33,26 @@ Angaben vom Fernseh-Launcher (eigenes Repo), damit das Board richtig wartet:
 - Fehler (ok: false): unbekannter Sender → Joyn öffnet den Live-Bereich mit Hinweis „<Sender> auswählen“; anderer Anbieter → „unbekannter Anbieter“; Joyn fehlt → „Joyn nicht installiert“; unbekannter Befehl → „unbekannter Befehl“. Das Board zeigt den Text als „Fernseher: …“.
 - Alexa (19.12.2026): „Alexa, sag unserem Haushalt, es ist Zeit für Dart“ (Intent `DartSchauen`) legt denselben Befehl an: `{ provider: 'joyn', channel: 'sport1', title }`, Titel = heutiger Spieltag aus `darts_days` (z. B. „WM · Tag 9“), sonst „Dart“. Alexa antwortet sofort und wartet nicht auf die Rückmeldung.
 - Offen: Ist die PS4 an, holt sie sich per HDMI-CEC den Bildschirm zurück, sobald Joyn startet. Im Launcher noch nicht gelöst. Das Board zeigt unter „Jetzt schauen“ den Hinweis, die PlayStation vorher auszuschalten.
+
+## Titel öffnen (`watch_title`), Board-Seite 20.12.2026
+
+Film oder Serie aus dem Modul Filme in der App des Streaming-Dienstes öffnen. Ausgelöst vom Knopf „Am Fernseher starten“ / „Nächste Folge“ (App, `movies` Aktion `play`) oder per Alexa („es ist Zeit für unsere Serie“, Intent `SerieSchauen`, nimmt die Serie „Schauen wir gerade“).
+
+Payload (über `next`, Feld `payload`):
+
+```json
+{
+  "provider": "netflix | prime | disney | joyn | ard | zdf | youtube | …",
+  "service": "Netflix",
+  "url": "https://www.netflix.com/title/81457440",
+  "title": "The Playlist",
+  "kind": "movie | show",
+  "tmdb_id": 210195,
+  "mode": "play | next_episode"
+}
+```
+
+- `url` ist der direkte Anbieter-Link von JustWatch (ohne Tracking), Prime immer als `https://app.primevideo.com/detail?gti=…`. Kann `null` sein (JustWatch nicht erreichbar) → App öffnen, möglichst mit Suche nach `title`.
+- Es kommen nur Abo-Angebote (kein Leihen/Kaufen).
+- `mode: next_episode` = Serie, die App soll dort weitermachen, wo wir aufgehört haben („Fortsetzen“). `play` = Film starten.
+- `ack` erst, wenn das Video läuft (oder mit Fehlertext). Das Board wartet bis 60 s und zählt mit.

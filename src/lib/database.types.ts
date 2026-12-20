@@ -696,6 +696,8 @@ export type Database = {
           trailer_key: string | null
           rent_prices: Json
           prices_checked_at: string | null
+          watching_since: string | null
+          tv_info: Json | null
         }
         Insert: { title: string; status?: string; kind?: string }
         Update: { status?: string }
@@ -706,7 +708,7 @@ export type Database = {
           id: string
           kind: 'movie' | 'tv'
           tmdb_id: number
-          section: 'neu' | 'passt'
+          section: 'neu' | 'passt' | 'serie'
           title: string
           year: number | null
           poster_path: string | null
@@ -717,7 +719,7 @@ export type Database = {
           score: number
           created_at: string
         }
-        Insert: { kind: 'movie' | 'tv'; tmdb_id: number; section: 'neu' | 'passt'; title: string }
+        Insert: { kind: 'movie' | 'tv'; tmdb_id: number; section: 'neu' | 'passt' | 'serie'; title: string }
         Update: { reason?: string | null }
         Relationships: []
       }
@@ -838,6 +840,8 @@ export type Database = {
       // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
       tv_request: { Args: { p_type: string; p_source?: string; p_payload?: Json }; Returns: string }
       movie_rate: { Args: { p_watched: string; p_member: string; p_stars: number }; Returns: undefined }
+      // Serie, die wir gerade schauen (höchstens eine; null = keine)
+      movie_set_watching: { Args: { p_id: string | null }; Returns: undefined }
       // Wochenrückblick (Mo–So), ohne Datum die laufende Woche
       week_recap: { Args: { p_week_start?: string }; Returns: Json }
       // Depot: Stand der Bank als Anker setzen, Wertpapierkäufe aus dem Giro-Export zuordnen

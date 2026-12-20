@@ -5,6 +5,7 @@ import { addDays, berlinDay, eventsOnDay, loadEvents, mondayOf } from '../_share
 import { addItems, parseItems } from '../_shared/bring.ts'
 import { adminClient } from '../_shared/http.ts'
 import { berlinHHMM, startTimer, type TimerAction } from '../_shared/timers.ts'
+import { playOnTv } from '../_shared/movieOffers.ts'
 
 const db = adminClient()
 const TZ = 'Europe/Berlin'
@@ -397,6 +398,20 @@ async function watchDarts(): Promise<Response> {
   return speak('Okay, Dart kommt. Sport1 startet gleich, das dauert bis zu einer Minute.')
 }
 
+/**
+ * „Zeit für unsere Serie“ / „spiel die nächste Folge unserer Serie ab“ (20.12.2026, Wunsch Jonathan): öffnet die Serie,
+ * die im Board unter Filme → Serien als „Schauen wir gerade“ markiert ist, in der App des Dienstes (Befehl watch_title).
+ */
+async function watchSeries(): Promise<Response> {
+  const { data: mod } = await db.from('modules').select('enabled').eq('id', 'filme').maybeSingle()
+  if (mod && !mod.enabled) return speak('Filme ist im Board ausgeschaltet.')
+  const { data: m } = await db.from('movies').select('id').not('watching_since', 'is', null).maybeSingle()
+  if (!m) return speak('Ihr habt noch keine Serie ausgewählt. Das geht im Board unter Filme, Serien.')
+  const r = await playOnTv(db, m.id, 'alexa')
+  if (!r.ok) return speak(r.message)
+  return speak(`Okay, ${r.title} kommt. ${r.service} startet gleich auf dem Fernseher.`)
+}
+
 // ───────── Handler ─────────
 
 Deno.serve(async (req) => {
@@ -455,6 +470,8 @@ Deno.serve(async (req) => {
         return await tvCommand('power_on')
       case 'DartSchauen':
         return await watchDarts()
+      case 'SerieSchauen':
+        return await watchSeries()
       case 'AMAZON.HelpIntent':
         return speak(
           'Sag einfach, was ansteht, zum Beispiel: wir müssen morgen den Müll rausbringen. Oder was fehlt: wir brauchen Milch. Oder frag: was steht heute an?',

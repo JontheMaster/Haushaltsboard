@@ -1,4 +1,4 @@
-import { Archive, Check, ExternalLink, Play, Popcorn, RefreshCw, RotateCcw, Star, Trash2 } from 'lucide-react'
+import { Archive, Check, ExternalLink, Flag, Play, Popcorn, RefreshCw, RotateCcw, Star, Trash2, Tv } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
@@ -9,6 +9,9 @@ import { dayLabel } from '../../lib/time'
 import {
   deleteMovie,
   euro,
+  finishSeries,
+  seasonNews,
+  setWatching,
   isOurProvider,
   logoUrl,
   ourRent,
@@ -27,6 +30,7 @@ import {
   type Movie,
 } from './movieStore'
 import { PosterImage, Stars } from './Poster'
+import { TvPlayButton } from './TvPlay'
 
 /** Film ansehen: Infos, Streaming, Stimmen, „Den schauen wir“, gesehen/verwerfen */
 export function MovieSheet({ movieId, onClose, showToast }: { movieId: string; onClose: () => void; showToast: (m: string) => void }) {
@@ -247,14 +251,52 @@ function Actions({ movie, onClose, showToast }: { movie: Movie; onClose: () => v
     onClose()
   }
 
+  const tv = movie.kind === 'tv'
+  const news = tv ? seasonNews(movie) : null
+
   return (
     <section className="flex flex-col gap-2 pt-1">
-      {movie.status !== 'verworfen' && (
-        <Button variant="primary" size="lg" icon={<Icon icon={Popcorn} size={20} />} onClick={watchNow} disabled={busy}>
-          Den schauen wir
+      {news && <span className="hb-series-news self-start">{news}</span>}
+      {/* Serien (20.12.2026): „Schauen wir gerade“ statt Filmabend, dann „Nächste Folge“ am Fernseher; keine Bewertung */}
+      {tv && movie.watching_since ? (
+        <>
+          <TvPlayButton movieId={movie.id} service={service} size="lg">
+            Nächste Folge am Fernseher
+          </TvPlayButton>
+          <span className="text-label text-ink-muted">Eure Serie gerade. Die App weiß, welche Folge dran ist.</span>
+        </>
+      ) : tv && movie.status !== 'verworfen' ? (
+        <Button
+          variant="primary"
+          size="lg"
+          icon={<Icon icon={Tv} size={20} />}
+          onClick={async () => {
+            if (!(await setWatching(movie.id))) return showToast('Hat nicht geklappt.')
+            showToast(`${movie.title} ist jetzt eure Serie`)
+          }}
+        >
+          Schauen wir gerade
         </Button>
+      ) : (
+        movie.status !== 'verworfen' && (
+          <Button variant="primary" size="lg" icon={<Icon icon={Popcorn} size={20} />} onClick={watchNow} disabled={busy}>
+            Den schauen wir
+          </Button>
+        )
       )}
       <div className="flex flex-wrap gap-2">
+        {tv && movie.status === 'merkliste' && (
+          <Button
+            icon={<Icon icon={Flag} size={18} />}
+            onClick={async () => {
+              await finishSeries(movie.id)
+              showToast(`${movie.title} fertig geschaut`)
+              onClose()
+            }}
+          >
+            Fertig geschaut
+          </Button>
+        )}
         {movie.status === 'merkliste' && movie.kind === 'movie' && (
           <Button
             icon={<Icon icon={Check} size={18} />}

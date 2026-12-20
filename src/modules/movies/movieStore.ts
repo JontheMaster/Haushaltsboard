@@ -38,7 +38,13 @@ export type Movie = {
   trailer_key: string | null
   /** günstigster Leihpreis pro Anbieter (inoffiziell von JustWatch) */
   rent_prices: RentPrice[]
+  /** Serie, die ihr gerade schaut (höchstens eine) */
+  watching_since: string | null
+  /** Staffel-Stand von TMDB (nur Serien) */
+  tv_info: TvInfo | null
 }
+export type TvEpisode = { season: number; episode: number; air_date: string | null }
+export type TvInfo = { seasons: number | null; status: string | null; last: TvEpisode | null; next: TvEpisode | null; checked_at: string }
 export type RentPrice = { name: string; price: number; url: string | null }
 export type Vote = { movie_id: string; member: string; want: Want }
 export type Watched = {
@@ -79,6 +85,7 @@ async function loadAll() {
           providers: (r.providers ?? {}) as Providers,
           candidates: (r.candidates ?? null) as Candidate[] | null,
           rent_prices: (r.rent_prices ?? []) as RentPrice[],
+          tv_info: (r.tv_info ?? null) as TvInfo | null,
         }) as Movie,
     ),
     votes: (v.data ?? []) as Vote[],
@@ -237,6 +244,57 @@ export async function cancelNight(w: Watched): Promise<boolean> {
   return true
 }
 
+// ───────── Serien und Fernseher (20.12.2026) ─────────
+
+/** die Serie, die ihr gerade schaut (null = keine) */
+export const currentSeries = (movies: Movie[]) => movies.find((m) => m.kind === 'tv' && m.watching_since) ?? null
+
+/** „Schauen wir gerade“ setzen (null = keine Serie mehr); es gibt immer höchstens eine */
+export async function setWatching(movieId: string | null): Promise<boolean> {
+  const now = new Date().toISOString()
+  state = {
+    ...state,
+    movies: state.movies.map((m) => ({
+      ...m,
+      watching_since: m.id === movieId ? (m.watching_since ?? now) : null,
+      status: m.id === movieId ? 'merkliste' : m.status,
+    })),
+  }
+  emit()
+  const { error } = await supabase.rpc('movie_set_watching', { p_id: movieId })
+  if (error) loadAll()
+  return !error
+}
+
+/** Serie fertig geschaut: nicht mehr aktuell, Status gesehen */
+export async function finishSeries(movieId: string): Promise<boolean> {
+  const cur = state.movies.find((m) => m.id === movieId)
+  if (cur?.watching_since && !(await setWatching(null))) return false
+  return setStatus(movieId, 'gesehen')
+}
+
+export type PlayResult = { ok: boolean; message: string; command_id?: string; service?: string }
+
+/** Film/Serie am Fernseher öffnen (Function `movies`, Befehl watch_title); Serie: die App spielt die nächste Folge */
+export async function playOnTv(movieId: string, service: string | null = null): Promise<PlayResult> {
+  const r = await call<PlayResult>({ action: 'play', id: movieId, ...(service ? { service } : {}) })
+  return r ?? { ok: false, message: 'Fernseher gerade nicht erreichbar.' }
+}
+
+/** „Neue Staffel“: eine Staffel ab 2 hat gerade angefangen oder startet in ≤ 30 Tagen */
+export function seasonNews(m: Movie, now = Date.now()): string | null {
+  const i = m.tv_info
+  if (!i) return null
+  const days = (d: string | null) => (d ? (Date.parse(`${d}T12:00:00Z`) - now) / 86400000 : NaN)
+  if (i.next && i.next.episode === 1 && i.next.season > 1 && days(i.next.air_date) <= 30) {
+    const d = new Date(`${i.next.air_date}T12:00:00Z`)
+    return `Staffel ${i.next.season} ab ${d.getUTCDate()}.${d.getUTCMonth() + 1}.`
+  }
+  // Staffel hat gerade angefangen (höchstens 3 Folgen draußen, die letzte vor ≤ 60 Tagen)
+  if (i.last && i.last.season > 1 && i.last.episode <= 3 && days(i.last.air_date) >= -60) return `Neue Staffel ${i.last.season}`
+  return null
+}
+
 /** Sterne (1–5) oder 0 = nicht mitgeschaut */
 export async function rate(w: Watched, member: string, stars: number): Promise<boolean> {
   state = { ...state, watched: state.watched.map((x) => (x.id === w.id ? { ...x, ratings: { ...x.ratings, [member]: stars } } : x)) }
@@ -362,7 +420,10 @@ export function currentNight(watched: Watched[], now: number): Watched | null {
  */
 export function ratingsDue(watched: Watched[], people: string[], now: number): { w: Watched; missing: string[] }[] {
   const today = berlinDay(new Date(now))
+  // Serien werden nicht bewertet (Wunsch Jonathan 20.12.2026)
+  const series = new Set(state.movies.filter((m) => m.kind === 'tv').map((m) => m.id))
   return watched
+    .filter((w) => !series.has(w.movie_id))
     .filter((w) => {
       const from = Date.parse(berlinAtISO(addDays(w.watched_on, 1), '06:00'))
       return now >= from && today <= addDays(w.watched_on, 3)
@@ -424,7 +485,7 @@ export type Suggestion = {
   id: string
   kind: Kind
   tmdb_id: number
-  section: 'neu' | 'passt'
+  section: 'neu' | 'passt' | 'serie'
   title: string
   year: number | null
   poster_path: string | null

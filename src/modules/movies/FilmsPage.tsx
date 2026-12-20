@@ -8,18 +8,19 @@ import { useMembers } from '../../lib/members'
 import { AddSheet } from './AddSheet'
 import { MovieSheet } from './MovieSheet'
 import { euro, ourRent, ourServices, PART_KEY, useFilmConfig, useMovieStore, type Movie } from './movieStore'
+import { SeriesPart } from './Series'
 import { Suggestions } from './Suggestions'
 import { PosterCard } from './Poster'
 import { Roulette } from './Roulette'
 import { YearList } from './YearList'
 
-type Part = 'liste' | 'vorschlaege' | 'gesehen'
+type Part = 'liste' | 'serien' | 'vorschlaege' | 'gesehen'
 type Filter = 'ours' | 'both' | 'short' | 'movie' | 'tv'
 
 const savedPart = (): Part => {
   try {
     const v = localStorage.getItem(PART_KEY)
-    return v === 'gesehen' || v === 'vorschlaege' ? v : 'liste'
+    return v === 'gesehen' || v === 'vorschlaege' || v === 'serien' ? v : 'liste'
   } catch {
     return 'liste'
   }
@@ -106,12 +107,10 @@ export function FilmsPage({
           <button type="button" className={part === 'liste' ? 'is-on' : ''} aria-pressed={part === 'liste'} onClick={() => setPart('liste')}>
             Merkliste{list.length ? ` · ${list.length}` : ''}
           </button>
-          <button
-            type="button"
-            className={part === 'vorschlaege' ? 'is-on' : ''}
-            aria-pressed={part === 'vorschlaege'}
-            onClick={() => setPart('vorschlaege')}
-          >
+          <button type="button" className={part === 'serien' ? 'is-on' : ''} aria-pressed={part === 'serien'} onClick={() => setPart('serien')}>
+            Serien
+          </button>
+          <button type="button" className={part === 'vorschlaege' ? 'is-on' : ''} aria-pressed={part === 'vorschlaege'} onClick={() => setPart('vorschlaege')}>
             Vorschläge
           </button>
           <button type="button" className={part === 'gesehen' ? 'is-on' : ''} aria-pressed={part === 'gesehen'} onClick={() => setPart('gesehen')}>
@@ -129,6 +128,8 @@ export function FilmsPage({
 
       {part === 'gesehen' ? (
         <YearList onOpen={setOpen} wall={wall} />
+      ) : part === 'serien' ? (
+        <SeriesPart wall={wall} showToast={showToast} onOpen={setOpen} />
       ) : part === 'vorschlaege' ? (
         <Suggestions wall={wall} showToast={showToast} onOpenMovie={setOpen} />
       ) : (
