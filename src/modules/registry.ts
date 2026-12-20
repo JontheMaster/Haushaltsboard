@@ -261,7 +261,7 @@ export const MODULES: ModuleDef[] = [
     Header: FilmHeader,
     Settings: FilmSettings,
     phoneTiles: [
-      { id: 'merkliste', title: 'Filme', description: 'Zuletzt gesehen und neu auf der Merkliste', icon: Clapperboard, Tile: FilmsTile },
+      { id: 'merkliste', title: 'Filme & Serien', description: 'Eure Serie, zuletzt gesehen und neu auf der Merkliste', icon: Clapperboard, Tile: FilmsTile },
       { id: 'serie', title: 'Unsere Serie', description: 'Die Serie, die ihr gerade schaut, mit „Nächste Folge“ am Fernseher', icon: Tv, Tile: SeriesTile },
     ],
   },
