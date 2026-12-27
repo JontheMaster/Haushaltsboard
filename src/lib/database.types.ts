@@ -786,6 +786,35 @@ export type Database = {
         Update: { flag?: string | null }
         Relationships: []
       }
+      sport_games: {
+        Row: {
+          id: string
+          source: string
+          league: string
+          sport: string
+          comp: string
+          round: string | null
+          start_at: string
+          time_known: boolean
+          follows: string[]
+          home: Json
+          away: Json
+          home_score: number | null
+          away_score: number | null
+          status: string
+          clock: string | null
+          details: Json
+          broadcasts: string[]
+          tv_known: boolean
+          stream_url: string | null
+          watch_choice: string | null
+          ended_at: string | null
+          updated_at: string
+        }
+        Insert: { id: string }
+        Update: { watch_choice?: string | null }
+        Relationships: []
+      }
       darts_days: {
         Row: { id: string; day: string; title: string; venue: string | null; description: string | null; sessions: Json; fetched_at: string }
         Insert: { id: string; day: string; title: string; venue?: string | null; description?: string | null; sessions?: Json }
@@ -871,6 +900,8 @@ export type Database = {
       // Filme: Sterne eintragen, ohne die Bewertung der anderen Person zu überschreiben (0 = nicht mitgeschaut)
       // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
       tv_request: { Args: { p_type: string; p_source?: string; p_payload?: Json }; Returns: string }
+      // Sport: Anbieter eines Spiels von Hand wählen (null = automatisch, 'none' = läuft nicht bei uns)
+      sport_set_watch: { Args: { p_id: string; p_provider: string | null }; Returns: undefined }
       movie_rate: { Args: { p_watched: string; p_member: string; p_stars: number }; Returns: undefined }
       // Serie, die wir gerade schauen (höchstens eine; null = keine)
       movie_set_watching: { Args: { p_id: string | null }; Returns: undefined }

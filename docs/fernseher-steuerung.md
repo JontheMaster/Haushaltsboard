@@ -67,3 +67,22 @@ Payload (über `next`, Feld `payload`):
 - PS4 holt sich den Bildschirm: App wird bis zu zweimal neu geöffnet (auch bei watch_live), noch ungetestet.
 - Unbekannter Anbieter mit Link: „Cast Browser“. Fehlertexte: „<Dienst> ist nicht installiert“, „Unbekannter Anbieter: xyz“, „<Dienst> hat sich nicht geöffnet“.
 - Board zeigt nach dem ack: Läuft / OK drücken / Titel wählen / Im Browser, mit Hinweis darunter (`TvPlay.tsx`); Alexa sagt bei Netflix/Prime „dann einmal OK drücken“.
+
+## Sport (Board-Seite 27.12.2026): was der Launcher dafür können sollte
+
+Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befehle:
+
+| Anbieter | Befehl | Payload |
+| --- | --- | --- |
+| Das Erste, ZDF, ProSieben, ProSieben Maxx, Sat.1, Sport1 | `watch_live` | `{ provider: 'joyn', channel: 'ard' / 'zdf' / 'prosieben' / 'prosiebenmaxx' / 'sat1' / 'sport1', title }` |
+| Prime Video | `watch_title` | `{ provider: 'prime', service, title, kind: 'live', mode: 'play' }` ohne `url` |
+| MagentaSport | `watch_title` | `{ provider: 'magentasport', url: 'https://www.magentasport.de', … }` |
+| Sporteurope.TV | `watch_title` | `{ provider: 'sporteurope', url: 'https://sporteurope.tv/<verein>', … }` |
+
+`title` ist die Paarung, z. B. „FC Bayern – Real Betis“, `kind: 'live'` ist neu.
+
+Offen im Launcher-Projekt:
+
+1. `kind: 'live'` ohne `url` bei Prime: App öffnen, möglichst mit Suche nach `title`, `playback: 'search'` oder `'app_only'` melden. Nie selbst OK drücken.
+2. `magentasport` und `sporteurope` als bekannte Anbieter: installierte App öffnen, sonst den Link im Browser (`playback: 'browser'`).
+3. RTL: nicht in Joyn. Nur nötig, falls es RTL+ am Fernseher gibt; bis dahin zeigt das Board den Sender ohne Knopf.

@@ -32,6 +32,7 @@ import {
   Wifi,
   Zap,
   Tv,
+  Volleyball,
 } from 'lucide-react'
 import { RememberHeader } from './remember/RememberHeader'
 import { RememberSettings } from './remember/RememberSettings'
@@ -39,7 +40,8 @@ import { WidgetSettings } from './widget/WidgetSettings'
 import { FilmHeader } from './movies/FilmHeader'
 import { AstSettings } from './ast/Ast'
 import { MassagesTile } from './massages/MassagesTile'
-import { DartPhoneTile, DartWallTile, useDartShow } from './darts/DartTile'
+import { SportSettings } from './sport/SportSettings'
+import { SportDartTile, SportPhoneTile, SportWallTile, useSportShow } from './sport/SportTile'
 import { TvSettings } from './tv/Playstation'
 import { DominionHeader, DominionSettings, DominionTile } from './dominion/DominionTile'
 import { FilmSettings } from './movies/FilmSettings'
@@ -282,18 +284,23 @@ export const MODULES: ModuleDef[] = [
     sizes: [],
     Settings: TvSettings,
   },
-  // Dart (14.12.2026): PDC-Spielplan von TheSportsDB; an der Wand vorn auf dem Stapel Todos/Einkauf (abends, Sa/So auch nachmittags), am Handy als Kachel
+  // Sport (27.12.2026, vorher „Dart“): Spiele eurer Teams (Tabelle sport_games) und der Dart-Spielplan (src/modules/darts);
+  // an der Wand am Spieltag vorn auf dem Stapel Todos/Einkauf, am Handy zwei Kacheln
   {
-    id: 'dart',
-    title: 'Dart',
-    description: 'PDC-Spielplan: abends ab 16 Uhr an der Wand, Sa/So auch nachmittags, am Handy als Kachel',
-    icon: Target,
+    id: 'sport',
+    title: 'Sport',
+    description: 'Spiele eurer Teams live mit Ergebnis und Sender, dazu Dart; am Spieltag auch an der Wand',
+    icon: Volleyball,
     phase: 7,
     sizes: ['s'],
-    Tile: DartWallTile,
+    Tile: SportWallTile,
     stackOn: 'todos',
-    useShow: useDartShow,
-    phoneTiles: [{ id: 'spielplan', title: 'Dart', description: 'Laufende oder nächste Session mit allen Paarungen', icon: Target, Tile: DartPhoneTile }],
+    useShow: useSportShow,
+    Settings: SportSettings,
+    phoneTiles: [
+      { id: 'spiele', title: 'Sport', description: 'Heute, als Nächstes und zuletzt: Spiele eurer Teams', icon: Volleyball, Tile: SportPhoneTile },
+      { id: 'dart', title: 'Dart', description: 'Laufende oder nächste Session mit allen Paarungen', icon: Target, Tile: SportDartTile },
+    ],
   },
   // „Nicht vergessen“ (27.12.2026): Lebensmittel mit Haltbarkeit per NFC-Sticker und Gewohnheiten („Mal wieder“), nur Karten oben und im Briefing
   {

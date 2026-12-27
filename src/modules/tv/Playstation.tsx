@@ -26,7 +26,7 @@ type TvCommand = {
 /** watch_title: playing = läuft, title_page = Titelseite offen, search = Suche offen, app_only = nur die App, browser = im Browser */
 export type Playback = 'playing' | 'title_page' | 'search' | 'app_only' | 'browser'
 
-export type TvType = 'playstation' | 'power_on' | 'watch_live'
+export type TvType = 'playstation' | 'power_on' | 'watch_live' | 'watch_title'
 
 /** PS4-Anzeige höchstens so lange, falls der Fernseher das Ausschalten nicht meldet */
 const MAX_ON_HOURS = 8
@@ -164,7 +164,7 @@ export function PlaystationCorner({ variant }: { variant: 'wall' | 'phone' }) {
   )
 }
 
-const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_on: 'Fernseher an', watch_live: 'Live schauen' }
+const TYPE_LABEL: Record<string, string> = { playstation: 'PlayStation', power_on: 'Fernseher an', watch_live: 'Live schauen', watch_title: 'Titel öffnen' }
 
 function commandStatus(c: TvCommand, now: number): string {
   if (c.acked_at) return c.ok ? 'hat geklappt' : `Fehler: ${c.error ?? 'unbekannt'}`

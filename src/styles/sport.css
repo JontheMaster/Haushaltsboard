@@ -1,0 +1,316 @@
+/* Sport (src/modules/sport): ein Spiel groß, weitere als Zeilen; Zeilen und Kopf teilen sich die Styles mit darts.css */
+.hb-sp-ball {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+}
+.hb-sp-ball svg {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  animation: hb-sp-bounce 620ms var(--ease-out) 200ms both;
+  transform-origin: 50% 90%;
+}
+.hb-sp-ball-body {
+  fill: var(--surface-raised);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.hb-sp-ball-patch {
+  fill: var(--ink);
+}
+.hb-sp-ball-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+.hb-sp-ball.is-basketball .hb-sp-ball-body {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+}
+.hb-sp-ball.is-basketball .hb-sp-ball-line {
+  stroke: var(--accent);
+}
+@keyframes hb-sp-bounce {
+  from {
+    opacity: 0;
+    transform: translateY(-18px) rotate(-60deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(0) rotate(0) scale(1.06, 0.92);
+  }
+  72% {
+    transform: translateY(-5px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* „Champions League“ soll neben Ball und Fernseher-Knopf ganz dastehen */
+.hb-sport.is-wall .hb-tile-title {
+  font-size: 18px;
+  line-height: 25px;
+}
+
+/* ein Spiel groß */
+.hb-sp-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+}
+.hb-sp-open:focus-visible,
+.hb-sp-row:focus-visible,
+.hb-sp-link:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.hb-sp-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.hb-sp-big.is-live {
+  background: var(--accent-soft);
+}
+.hb-sp-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-1);
+  width: 100%;
+}
+.hb-sp-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.hb-sp-team-name {
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+.is-wall .hb-sp-team-name {
+  font-size: 13px;
+}
+.hb-sp-team.is-loser .hb-sp-team-name {
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+.hb-sp-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+.hb-sp-mark.is-l {
+  width: 48px;
+  height: 48px;
+}
+.hb-sp-mark.is-s {
+  width: 20px;
+  height: 20px;
+}
+.hb-sp-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.hb-sp-mark.is-l .hb-flag {
+  width: 48px;
+  height: 36px;
+  border-radius: 6px;
+}
+.hb-sp-mid {
+  display: flex;
+  align-items: center;
+  height: 48px;
+}
+.hb-sp-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 38px;
+  line-height: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.hb-sp-score.is-long,
+.hb-sp-score.is-time {
+  font-size: 28px;
+}
+.hb-sp-score b {
+  font-weight: inherit;
+  animation: hb-sp-pop 420ms var(--ease-spring) both;
+}
+.hb-sp-score i {
+  font-style: normal;
+  color: var(--ink-muted);
+}
+@keyframes hb-sp-pop {
+  from {
+    transform: scale(1.35);
+    color: var(--accent);
+  }
+  to {
+    transform: none;
+  }
+}
+.hb-sp-clock {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink-muted);
+}
+.is-live .hb-sp-clock {
+  color: var(--accent);
+}
+.hb-sp-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.hb-sp-facts > span {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+.hb-sp-facts b {
+  color: var(--ink);
+}
+.hb-sp-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--highlight);
+  color: var(--highlight-ink);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.hb-sp-channel.is-extra,
+.hb-sp-channel.is-none {
+  background: none;
+  padding: 0;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+/* Zeilen */
+.hb-sp-li {
+  animation: hb-rise var(--dur-base) var(--ease-out) both;
+}
+.hb-sp-row {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: none;
+}
+.hb-sp-comp {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-bottom: 2px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-sp-comp .hb-sp-channel {
+  flex: none;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 16px;
+}
+.hb-sp-row .hb-dart-now {
+  max-width: 72px;
+  text-align: right;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.hb-sp-when {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-sp-when b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hb-sp-head {
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-sp-seg {
+  align-self: stretch;
+  flex: none;
+}
+.hb-sp-seg button {
+  flex: 1;
+}
+.hb-sp-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-sp-ball svg,
+  .hb-sp-score b,
+  .hb-sp-li {
+    animation: none;
+  }
+}
