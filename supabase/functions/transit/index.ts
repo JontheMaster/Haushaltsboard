@@ -113,12 +113,21 @@ async function getJson(url: string, timeout = 15000): Promise<any> {
 
 // kurze Zwischenspeicher pro Function-Instanz
 const cache = new Map<string, { at: number; value: unknown }>()
+/** läuft gerade: gleichzeitige Aufrufe (Wand, Handy, Cron) warten auf dasselbe Ergebnis, statt doppelt zu rechnen */
+const pending = new Map<string, Promise<unknown>>()
 async function cached<T>(key: string, ms: number, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < ms) return hit.value as T
-  const value = await load()
-  cache.set(key, { at: Date.now(), value })
-  return value
+  const running = pending.get(key)
+  if (running) return running as Promise<T>
+  const job = load()
+    .then((value) => {
+      cache.set(key, { at: Date.now(), value })
+      return value
+    })
+    .finally(() => pending.delete(key))
+  pending.set(key, job)
+  return job
 }
 
 // ───────── VAG: Abfahrten mit Echtzeit ─────────

@@ -2,6 +2,7 @@
 // iCal-Adressen liegen als Secrets ICAL_<ID> vor. Versteckte Kalender verlassen den Server nie.
 import ICAL from 'npm:ical.js@2'
 import { adminClient } from './http.ts'
+import { trimIcs } from './icsFilter.ts'
 
 const TZ = 'Europe/Berlin'
 /** Zeitraum: diese und nächste Woche (für die Wochenansicht) */
@@ -164,7 +165,7 @@ function where(item: ICAL.Event): { location?: string } {
 }
 
 function expand(ics: string, calendar: string, person: string | null, fromDay: string, toDay: string): CalendarEvent[] {
-  const root = new ICAL.Component(ICAL.parse(ics))
+  const root = new ICAL.Component(ICAL.parse(trimIcs(ics, berlinMidnight(fromDay), berlinMidnight(toDay))))
   for (const tz of root.getAllSubcomponents('vtimezone')) ICAL.TimezoneService.register(tz)
 
   const fromMs = berlinMidnight(fromDay)
@@ -222,13 +223,29 @@ function expand(ics: string, calendar: string, person: string | null, fromDay: s
     const it = ev.iterator()
     let next: ICAL.Time | null
     let guard = 0
+    // Wiederholungen lange vor dem Zeitraum überspringen, ohne sie auszurechnen (nur ohne verschobene Termine in der Serie)
+    const plain = Object.keys(ev.exceptions).length === 0
+    const skipBefore = fromMs - ev.duration.toSeconds() * 1000 - 3 * 86400000
     while ((next = it.next()) && guard++ < 50000) {
+      if (plain && Date.UTC(next.year, next.month - 1, next.day) < skipBefore) continue
       if (next.toJSDate().getTime() >= toMs + 86400000) break
       const d = ev.getOccurrenceDetails(next)
       push(d.item, d.startDate, d.endDate)
     }
   }
   return out
+}
+
+/** Aufgelöste Termine pro Kalender merken, solange sich Datei und Zeitraum nicht ändern (spart Rechenzeit) */
+const expanded = new Map<string, { text: string; range: string; events: CalendarEvent[] }>()
+
+function expandCached(ics: string, calendar: string, person: string | null, fromDay: string, toDay: string): CalendarEvent[] {
+  const range = `${fromDay}|${toDay}|${person}`
+  const hit = expanded.get(calendar)
+  if (hit && hit.range === range && hit.text === ics) return hit.events
+  const events = expand(ics, calendar, person, fromDay, toDay)
+  expanded.set(calendar, { text: ics, range, events })
+  return events
 }
 
 // ───────── Laden ─────────
@@ -259,7 +276,7 @@ export async function loadEvents({ hideAlways = false, all = false } = {}) {
     (calendars ?? []).map(async (c) => {
       try {
         const owner = c.owner ? memberOf.get(c.owner) : undefined
-        return expand(await loadIcs(c.id), c.id, owner?.color ?? null, fromDay, toDay).map((e) => ({
+        return expandCached(await loadIcs(c.id), c.id, owner?.color ?? null, fromDay, toDay).map((e) => ({
           ...e,
           label: c.label,
           who: owner?.name ?? null,
