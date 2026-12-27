@@ -47,6 +47,8 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
   // „Ist da oder offen“: Richtwert zum Lebensmittel; füllt die Tage aus, solange niemand selbst etwas eingetragen hat
   const [daysTouched, setDaysTouched] = useState(action.params?.days !== undefined)
   const freshState = params.state === 'offen' ? 'offen' : 'da'
+  // neue Einträge sind gleich mit Bring! verknüpft (Wunsch Jonathan 27.12.2026), bei gespeicherten gilt, was eingestellt ist
+  const bringStart = params.bring === undefined ? isNew : params.bring === true
   const guide = type === 'fresh' ? shelfLife(p('title'), freshState) : null
   function applyGuide(days: number | null) {
     setParams((x) => ({ ...x, days: days ?? '', warn_days: days === null ? 1 : suggestWarnDays(days) }))
@@ -86,7 +88,7 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
         if (warn < 0 || warn > days) return 'Bescheid geben geht frühestens an dem Tag, an dem du tippst.'
         const food = { title: p('title').trim().slice(0, 60), days, warn_days: warn }
         // beim Abhaken in Bring! von selbst starten geht nur für „Wenn wir es kaufen“
-        return freshState === 'offen' ? { ...food, state: 'offen' } : { ...food, state: 'da', bring: params.bring === true }
+        return freshState === 'offen' ? { ...food, state: 'offen' } : { ...food, state: 'da', bring: bringStart }
       }
       default:
         return {}
@@ -308,7 +310,7 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
               <input value={p('title')} maxLength={60} onChange={(e) => setFood(e.target.value, freshState)} placeholder="z. B. Apfelmus" className={INPUT} />
             </label>
             <Choice<string>
-              label="Wann tippst du"
+              label="Ab wann laufen die Tage"
               options={[
                 { value: 'da', label: 'Wenn wir es kaufen' },
                 { value: 'offen', label: 'Wenn ich es aufmache' },
@@ -316,6 +318,16 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
               isSelected={(v) => v === freshState}
               onSelect={(v) => setFood(p('title'), v === 'offen' ? 'offen' : 'da')}
             />
+            {freshState === 'da' && (
+              <div className="flex flex-col gap-2">
+                <Toggle label="Mit Bring! verknüpfen" checked={bringStart} onChange={(on) => set('bring', on)} />
+                <span className="text-label text-ink-muted">
+                  {bringStart
+                    ? `Hakt ihr „${p('title').trim() || 'Brot'}“ in Bring! ab, laufen die Tage von selbst los, auch ohne Sticker. Zusätze wie „Bio“ stören nicht.`
+                    : 'Die Tage laufen erst los, wenn du den Sticker antippst.'}
+                </span>
+              </div>
+            )}
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink">Hält ab dann (Tage)</span>
               <input
@@ -359,9 +371,6 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
               />
               <span className="text-label text-ink-muted">Ab diesem Tag steht es groß an der Wand, um 9 Uhr kommt die Mitteilung.</span>
             </label>
-            {freshState === 'da' && (
-              <Toggle label="Beim Abhaken in Bring! von selbst starten" checked={params.bring === true} onChange={(on) => set('bring', on)} />
-            )}
           </>
         )}
 
