@@ -35,7 +35,8 @@ const lum = ([r, g, b]: Rgb) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
 
 /**
  * Farbtabelle Stufe → RGBA aus den Tokens (blue-200/400/600, ink), passend zum Theme: auf hellem Grund wird starker
- * Regen dunkler, auf dunklem Grund heller. Unter 0,1 mm/h durchsichtig, dann weich einblenden.
+ * Regen dunkler, auf dunklem Grund heller. Schon der schwächste Wert der Quelle (0,12 mm/h) ist deutlich zu sehen
+ * (27.12.2026, Wunsch Jonathan: sonst wirkten Regengebiete 3–4 km zu klein); darunter nur weiches Ein-/Ausblenden.
  */
 function makeLut(): Uint8ClampedArray {
   const css = getComputedStyle(document.documentElement)
@@ -45,18 +46,20 @@ function makeLut(): Uint8ClampedArray {
   const b6 = v('--blue-600')
   const ink = v('--ink')
   const dark = lum(v('--surface-sunken')) < 0.4
-  // Stufen: leicht, mäßig, stark, Starkregen (mm/h-Grenzen wie im Nowcast)
+  // Stufen: sehr leicht, leicht, mäßig, stark, Starkregen (mm/h-Grenzen wie im Nowcast)
   const stops: { mmh: number; c: Rgb; a: number }[] = dark
     ? [
-        { mmh: 0.2, c: b6, a: 0.55 },
+        { mmh: 0.1, c: b6, a: 0.5 },
+        { mmh: 0.5, c: b6, a: 0.7 },
         { mmh: 2.5, c: b4, a: 0.75 },
         { mmh: 10, c: b2, a: 0.85 },
         { mmh: 15, c: mix(b2, ink, 0.6), a: 0.95 },
       ]
     : [
         // leicht etwas kräftiger als blue-200 pur, sonst verschwindet leichter Regen auf surface-sunken
-        { mmh: 0.2, c: mix(b2, b4, 0.45), a: 0.7 },
-        { mmh: 2.5, c: b4, a: 0.75 },
+        { mmh: 0.1, c: mix(b2, b4, 0.3), a: 0.8 },
+        { mmh: 0.5, c: mix(b2, b4, 0.6), a: 0.8 },
+        { mmh: 2.5, c: b4, a: 0.85 },
         { mmh: 10, c: b6, a: 0.85 },
         { mmh: 15, c: mix(b6, ink, 0.35), a: 0.95 },
       ]
@@ -67,7 +70,7 @@ function makeLut(): Uint8ClampedArray {
     let a: number
     if (mmh < stops[0].mmh) {
       c = stops[0].c
-      a = stops[0].a * Math.max(0, (mmh - 0.1) / 0.1)
+      a = stops[0].a * Math.max(0, (mmh - 0.02) / 0.08)
     } else {
       const i = stops.findIndex((s) => mmh < s.mmh)
       if (i < 0) {

@@ -12,8 +12,10 @@ export type Radar = {
   frames: Uint8Array[]
   /** Zeitpunkt pro Bild (ms) */
   times: number[]
-  /** Index des letzten gemessenen Bilds („jetzt“) */
+  /** Index des Bilds für die aktuelle Uhrzeit („jetzt“), meist schon eine Vorhersage über wenige Minuten */
   nowIndex: number
+  /** Index des letzten gemessenen Bilds */
+  measuredIndex: number
   /** Index des Bilds 60 min vor „jetzt“ (Beginn der Schleife) */
   startIndex: number
   /** Zuhause im Ausschnitt (Pixel, Mitte = +0,5), null ohne eingetragenes Zuhause */
@@ -40,6 +42,27 @@ type Row = {
 
 const STALE_MS = 30 * 60_000
 
+/**
+ * Bild für die aktuelle Uhrzeit (27.12.2026, Wunsch Jonathan): das jüngste, das schon begonnen hat. Das gemessene Bild
+ * ist beim Ansehen 5–10 min alt, der Regen also schon ein paar km weiter; das Vorhersage-Bild für jetzt passt besser.
+ * Nie vor dem gemessenen Bild (Uhr des Geräts geht falsch) und nie außerhalb der vorhandenen Bilder.
+ */
+export function nowFrame(times: number[], measuredIndex: number, clockMs: number): number {
+  let i = measuredIndex
+  while (i + 1 < times.length && times[i + 1] <= clockMs) i++
+  return i
+}
+
+/** Beginn der Schleife: 60 min vor „jetzt“ */
+const loopStart = (times: number[], nowIndex: number) =>
+  Math.max(
+    0,
+    times.findIndex((t) => t >= times[nowIndex] - 60 * 60_000),
+  )
+
+/** Der Testfall (?radar=test) ist alt: dort bleibt „jetzt“ das gemessene Bild */
+const clock = (times: number[], measuredIndex: number) => (rowId() === 2 ? times[measuredIndex] : Date.now())
+
 async function decode(row: Row): Promise<Radar> {
   const bytes = Uint8Array.from(atob(row.frames), (c) => c.charCodeAt(0))
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'))
@@ -49,9 +72,13 @@ async function decode(row: Row): Promise<Radar> {
   const first = Date.parse(row.first_at)
   const step = row.step_min * 60_000
   const times = frames.map((_, i) => first + i * step)
-  const nowMs = Date.parse(row.now_at)
-  const nowIndex = Math.max(0, times.findIndex((t) => t >= nowMs))
-  const startIndex = Math.max(0, times.findIndex((t) => t >= nowMs - 60 * 60_000))
+  const measuredMs = Date.parse(row.now_at)
+  const measuredIndex = Math.max(
+    0,
+    times.findIndex((t) => t >= measuredMs),
+  )
+  const nowIndex = nowFrame(times, measuredIndex, clock(times, measuredIndex))
+  const startIndex = loopStart(times, nowIndex)
   const fetchedAt = Date.parse(row.fetched_at)
   return {
     width: row.width,
@@ -59,6 +86,7 @@ async function decode(row: Row): Promise<Radar> {
     frames,
     times,
     nowIndex,
+    measuredIndex,
     startIndex,
     home: row.home_x === null || row.home_y === null ? null : { x: row.home_x, y: row.home_y },
     nowcast: row.nowcast,
@@ -100,8 +128,10 @@ function start() {
     if (current && Date.now() - current.fetchedAt > 6 * 60_000) load()
     if (current && rowId() === 1) {
       const stale = Date.now() - current.fetchedAt > STALE_MS
-      if (stale !== current.stale) {
-        current = { ...current, stale }
+      // kommt ein neuer Stand verspätet, wandert „jetzt“ trotzdem mit der Uhr weiter
+      const nowIndex = nowFrame(current.times, current.measuredIndex, Date.now())
+      if (stale !== current.stale || nowIndex !== current.nowIndex) {
+        current = { ...current, stale, nowIndex, startIndex: loopStart(current.times, nowIndex) }
         listeners.forEach((l) => l(current))
       }
     }

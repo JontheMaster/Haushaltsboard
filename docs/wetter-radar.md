@@ -90,7 +90,7 @@ Das ist der Segment-Umschalter (`hb-seg`) wie bei „Liste | Zeitplan“. Der `T
 - **Zuhause:** Punkt in `accent` mit leisem Puls (eine ruhige Schleife wie beim Dringend-Punkt). Bei `prefers-reduced-motion` ohne Puls.
 - **Regen:** weiche Fläche über der Karte. Die 81 × 81 Werte werden mit Glättung hochgerechnet, dadurch keine Pixeltreppen.
 - **Farbskala** in Blautönen aus der Palette, mit Transparenz, damit die Karte durchscheint:
-  - leicht `blue-200`
+  - leicht `blue-200` gemischt mit `blue-400`, ab dem schwächsten Wert (0,12 mm/h) deutlich sichtbar (27.12.2026)
   - mäßig `blue-400`
   - stark `blue-600`
   - Starkregen `blue-600` gemischt mit `ink`
@@ -102,6 +102,7 @@ Das ist der Segment-Umschalter (`hb-seg`) wie bei „Liste | Zeitplan“. Der `T
 - **Zeitleiste** unten:
   - dünne Linie, Vergangenheit kräftig, Zukunft heller (`ink-muted`)
   - Strich bei „jetzt“, Punkt für die aktuelle Position, Uhrzeit des Bildes klein daneben („16:25“)
+  - „jetzt“ ist seit 27.12.2026 das Bild der aktuellen Uhrzeit, nicht das letzte gemessene
 - **Bedienung:**
   - Antippen der Karte pausiert und springt auf „jetzt“, erneutes Antippen spielt weiter
   - Auf der Zeitleiste ziehen spult von Hand
