@@ -60,7 +60,7 @@ export function MusicTile({ delay }: TileProps) {
     if (!speaker) return setPicker(true)
     setError(null)
     setStarting(p.uri)
-    // an der Wand fliegt eine Schallplatte zur Karte oben rechts
+    // an der Wand fliegt das Cover zur Karte oben rechts
     const cover = row.querySelector('.hb-music-cover')
     const key = (flight?.key ?? 0) + 1
     if (wall && cover && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
