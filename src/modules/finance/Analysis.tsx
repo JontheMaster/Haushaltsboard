@@ -10,6 +10,7 @@ import { useSettings } from '../../lib/settings'
 import { supabase } from '../../lib/supabase'
 import type { TileProps } from '../types'
 import { euro, iconOf, useFinNames, useFinProfile } from './finStore'
+import { SplitCard } from './SplitCard'
 import { BalanceChart, balanceSeries } from './BalanceChart'
 import { budgetHints, isFixedCat, trends, type BudgetHint } from './budgetHints'
 
@@ -536,6 +537,7 @@ export function AnalysisSection({ showToast, onEmpty }: { showToast: (m: string)
           reload()
         }}
       />
+      <SplitCard showToast={showToast} />
       <UnusualCard o={o} />
       <MonthsCard o={o} />
       <WhenCard o={o} />

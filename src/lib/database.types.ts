@@ -888,6 +888,7 @@ export type Database = {
       fin_review_list: { Args: Record<string, never>; Returns: Json }
       fin_import_status: { Args: Record<string, never>; Returns: Json }
       fin_review_assign: { Args: { p_id: string; p_category: string; p_always?: boolean }; Returns: number }
+      fin_split: { Args: Record<string, never>; Returns: Json }
       fin_overview: { Args: { p_month?: string; p_household_only?: boolean }; Returns: Json }
     }
     Enums: { [_ in never]: never }

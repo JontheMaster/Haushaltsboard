@@ -1243,3 +1243,67 @@ button.hb-fin-import-hint {
   box-shadow: 0 0 0 2px var(--accent);
   transition: box-shadow var(--dur-calm, 400ms) var(--ease-out, ease);
 }
+
+/* Aufteilung (27.12.2026): Nötiges / Schönes / Sparen, Strich = Richtwert */
+.hb-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  --bar: var(--pine-600);
+}
+.hb-split.is-want {
+  --bar: var(--apricot-600);
+}
+.hb-split.is-save {
+  --bar: var(--honey-600);
+}
+.hb-split-pct {
+  min-width: 48px;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.hb-split-track {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+}
+.hb-split-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--bar);
+  transform-origin: left;
+  animation: hb-fin-grow var(--dur-calm) var(--ease-out) both;
+}
+.hb-split-mark {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.hb-split-cat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.hb-split-cat:first-child {
+  border-top: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-split-fill {
+    animation: none;
+  }
+}
+.hb-split-cat .hb-seg > button {
+  flex: 1;
+  min-height: 40px;
+}
