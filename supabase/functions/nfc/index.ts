@@ -1,6 +1,7 @@
 // NFC-Aktionen: ein Sticker löst per iPhone-Kurzbefehl eine Aktion aus.
 //   POST { "action": "<slug>" }  mit  Authorization: Bearer nfc_<Token>  (persönlicher Kurzbefehl-Token)
 //   oder mit der normalen Anmeldung der App (Fallback ?tap=<slug>).
+//   POST { "action": "fresh-due" } + x-cron-key → „Nicht vergessen“: was bald weg muss, als Mitteilung (täglich 9 Uhr)
 //   POST { "action": "finish-timers" } + x-cron-key → abgelaufene Timer abschließen (Cron jede Minute): Push an beide, optional Todo
 // Antwort: { ok, message } – message ist kurz und deutsch, der Kurzbefehl zeigt sie als Mitteilung.
 // Nur bekannte Slugs, kein freier Text aus dem Kurzbefehl wird ausgeführt. Jeder Aufruf mit gültiger Person
@@ -20,7 +21,7 @@ type Action = {
   id: string
   slug: string
   label: string
-  type: 'log' | 'chore_done' | 'todo_done' | 'todo_create' | 'bring_add' | 'visit_toggle' | 'notify' | 'timer' | 'night_mode' | 'drive_home' | 'briefing'
+  type: 'log' | 'chore_done' | 'todo_done' | 'todo_create' | 'bring_add' | 'visit_toggle' | 'notify' | 'timer' | 'night_mode' | 'drive_home' | 'briefing' | 'fresh'
   icon: string
   params: Record<string, unknown>
   enabled: boolean
@@ -38,6 +39,13 @@ const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 
 /** Nachtmodus per Tag nur einschalten, wenn die Nacht in höchstens 12 Std endet (also abends) */
 const NIGHT_ON_MAX_MS = 12 * 3600_000
+
+const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T12:00:00Z`) + n * 86400_000).toISOString().slice(0, 10)
+/** „Fr, 1. Januar“ */
+const dayText = (day: string) =>
+  new Intl.DateTimeFormat('de-DE', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'long' }).format(new Date(`${day}T12:00:00Z`))
+/** Text wörtlich für ilike (ohne Platzhalter) */
+const likeText = (t: string) => t.slice(0, 60).replace(/[\\%_]/g, (c) => `\\${c}`)
 
 /** Zeitpunkt „Tag + HH:MM“ in Berlin (Sommer- und Winterzeit) */
 function berlinAt(day: string, hhmm: string): Date {
@@ -255,6 +263,30 @@ async function run(a: Action, me: Member, members: Member[], extra: Extra): Prom
       return { ok: true, message: `Heimweg: zuhause ca. ${at} (${r.minutes} Min${jam})${other ? `. ${other.name} weiß Bescheid` : ''}` }
     }
 
+    case 'fresh': {
+      // „Nicht vergessen“: ab heute läuft die Haltbarkeit; nochmal tippen (neu gekauft) fängt von vorn an
+      const title = str(p.title) || a.label
+      const days = Math.round(Number(p.days) || 0)
+      if (days < 1 || days > 365) return { ok: false, message: 'Bei der Aktion fehlt, wie viele Tage es hält.' }
+      const warn = Math.max(0, Math.min(days, Math.round(Number(p.warn_days ?? 1)) || 0))
+      const open = p.state === 'offen'
+      const today = berlinDay(new Date())
+      const expires = plusDays(today, days)
+      await db.from('fresh_items').update({ gone_at: new Date().toISOString() }).ilike('label', likeText(title)).is('gone_at', null)
+      const { error } = await db.from('fresh_items').insert({
+        label: title.slice(0, 60),
+        icon: a.icon,
+        state: open ? 'offen' : 'da',
+        started_on: today,
+        expires_on: expires,
+        warn_on: plusDays(expires, -warn),
+        started_by: me.id,
+        action_id: a.id,
+      })
+      if (error) return { ok: false, message: 'Merken hat nicht geklappt.' }
+      return { ok: true, message: `${title} ${open ? 'offen' : 'da'}, gut bis ${dayText(expires)}` }
+    }
+
     case 'timer': {
       // gemeinsam mit dem Alexa-Skill (_shared/timers.ts)
       const t = await startTimer(a, me.id)
@@ -262,6 +294,31 @@ async function run(a: Action, me: Member, members: Member[], extra: Extra): Prom
       return { ok: true, message: `${t.title} läuft, fertig um ${berlinHHMM(t.ends)}` }
     }
   }
+}
+
+/** „Nicht vergessen“: was ab heute bald weg muss, einmal als Mitteilung an die Personen aus modules.config.push */
+async function freshDue(): Promise<{ due: number; sent: number }> {
+  const today = berlinDay(new Date())
+  const { data: mod } = await db.from('modules').select('enabled, config').eq('id', 'nichtvergessen').maybeSingle()
+  if (!mod?.enabled) return { due: 0, sent: 0 }
+  // erst markieren, dann schicken: so kommt keine Mitteilung doppelt
+  const { data: due } = await db
+    .from('fresh_items')
+    .update({ notified_at: new Date().toISOString() })
+    .lte('warn_on', today)
+    .is('notified_at', null)
+    .is('gone_at', null)
+    .select('id, label, expires_on')
+  const to = ((mod.config as { push?: unknown[] })?.push ?? []).filter((id): id is string => typeof id === 'string')
+  if (!due?.length || !to.length) return { due: due?.length ?? 0, sent: 0 }
+  const until = (day: string) => (day < today ? 'eigentlich schon drüber' : day === today ? 'nur noch heute gut' : `noch gut bis ${dayText(day)}`)
+  const sent = await pushTo(await phonesOf(to), {
+    title: due.length === 1 ? `Aufbrauchen: ${due[0].label}` : 'Das muss bald weg',
+    body: due.length === 1 ? until(due[0].expires_on) : due.map((d) => `${d.label} (${until(d.expires_on)})`).join(', '),
+    tag: 'nicht-vergessen',
+    url: APP_URL,
+  })
+  return { due: due.length, sent }
 }
 
 /** Abgelaufene Timer: Mitteilung an beide Handys, optional ein Todo ohne Person für heute (Cron jede Minute) */
@@ -303,6 +360,7 @@ Deno.serve(async (req) => {
       if (!data || cronKey !== data.cron_key) return new Response('Nicht erlaubt', { status: 403 })
       const job = await req.json().catch(() => ({}))
       if (job?.action === 'update-drives') return Response.json(await updateDrives())
+      if (job?.action === 'fresh-due') return Response.json(await freshDue())
       return Response.json(await finishTimers())
     }
 

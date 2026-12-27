@@ -13,6 +13,7 @@
 @import './styles/darts.css';
 @import './styles/playstation.css';
 @import './styles/dominion.css';
+@import './styles/remember.css';
 
 @utility shadow-tile {
   box-shadow: var(--shadow-tile);

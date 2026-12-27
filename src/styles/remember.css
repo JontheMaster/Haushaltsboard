@@ -1,0 +1,141 @@
+/* „Nicht vergessen“ (src/modules/remember): Karten oben teilen sich Form und Regeln mit der Essen-Karte */
+.hb-remember-img {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.hb-fresh-card,
+.hb-habit-card {
+  border: 1px solid transparent;
+  background: var(--highlight);
+  box-shadow: none;
+}
+.hb-fresh-card .hb-remember-img,
+.hb-habit-card .hb-remember-img,
+.hb-habit-card .hb-meal-card-go {
+  background: var(--surface-raised);
+  color: var(--highlight-ink);
+}
+.hb-fresh-card .hb-meal-card-when,
+.hb-habit-card .hb-meal-card-when {
+  color: var(--highlight-ink);
+}
+.hb-fresh-quiet {
+  border: 1px solid var(--line);
+}
+.hb-fresh-quiet .hb-remember-img {
+  background: var(--surface-sunken);
+  color: var(--ink-muted);
+}
+.hb-fresh-quiet .hb-meal-card-when {
+  color: var(--ink-muted);
+}
+.hb-habit-card.is-done {
+  background: var(--success-soft);
+}
+.hb-habit-card.is-done .hb-remember-img,
+.hb-habit-card.is-done .hb-meal-card-go {
+  background: var(--surface-raised);
+  color: var(--success);
+}
+.hb-habit-card.is-done .hb-meal-card-when {
+  color: var(--success);
+}
+.hb-header-slot.has-others .hb-remember-img .hb-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.hb-fresh-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.hb-fresh-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+.hb-fresh-list li.is-due {
+  background: var(--highlight);
+}
+.hb-fresh-list b {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+.hb-fresh-sub {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+.hb-fresh-list li.is-due .hb-fresh-sub {
+  color: var(--highlight-ink);
+}
+.hb-remember-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--accent);
+}
+.hb-remember-btn {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hb-habit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hb-remember-btn:focus-visible,
+.hb-habit-row:focus-visible {
+  outline: 2px solid transparent;
+  border-radius: var(--radius-full);
+  box-shadow: var(--focus-ring);
+}
+
+/* Morgen-Briefing: gleiches Gelb wie die Karte am Board (Wunsch Jonathan 27.12.2026) */
+.hb-brief-card.is-remember {
+  background: var(--highlight);
+}
+.hb-brief-card.is-remember .hb-brief-badge {
+  background: var(--surface-raised);
+  color: var(--highlight-ink);
+}
+.hb-brief-card.is-remember h2 {
+  color: var(--highlight-ink);
+}

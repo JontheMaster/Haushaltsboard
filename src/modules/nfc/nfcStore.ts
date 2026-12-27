@@ -1,4 +1,13 @@
 import {
+  Apple,
+  Banana,
+  Carrot,
+  Cherry,
+  CupSoda,
+  Egg,
+  Salad,
+  Sandwich,
+  Soup,
   Moon,
   Timer,
   Bath,
@@ -32,7 +41,7 @@ export const NFC_URL = 'https://cdfjglisfkhbkrklkxek.supabase.co/functions/v1/nf
 export const APP_URL = 'https://jonthemaster.github.io/Haushaltsboard/'
 
 export type NfcType =
-  'log' | 'chore_done' | 'todo_done' | 'todo_create' | 'bring_add' | 'visit_toggle' | 'notify' | 'timer' | 'night_mode' | 'drive_home' | 'briefing'
+  'log' | 'chore_done' | 'todo_done' | 'todo_create' | 'bring_add' | 'visit_toggle' | 'notify' | 'timer' | 'night_mode' | 'drive_home' | 'briefing' | 'fresh'
 export type NfcCategory = 'haushalt' | 'persoenlich' | 'vorrat' | 'wartung' | 'spass'
 
 export type NfcAction = {
@@ -85,6 +94,11 @@ export const TYPES: { value: NfcType; label: string; hint: string }[] = [
     hint: 'Schaltet die Wand abends gleich in den Nachtmodus (bis zum Ende der Nacht), tagsüber nie. Nochmal tippen schaltet ihn wieder aus. Für morgens: „Morgen-Briefing zeigen“, das beendet den Nachtmodus.',
   },
   {
+    value: 'fresh',
+    label: 'Ist da oder offen',
+    hint: 'Für Lebensmittel, die du sonst vergisst: Beim Kaufen oder Aufmachen antippen, ab dann läuft die Haltbarkeit. Bevor es schlecht wird, steht es an der Wand und du bekommst eine Mitteilung. Nochmal tippen fängt von vorn an.',
+  },
+  {
     value: 'timer',
     label: 'Timer starten',
     hint: 'Zeigt oben an Wand und Handy, wie lange es noch dauert. Am Ende Mitteilung an beide, auf Wunsch ein Todo ohne Person.',
@@ -109,6 +123,15 @@ export const ICONS: Record<string, LucideIcon> = {
   Bath,
   Utensils,
   Milk,
+  Apple,
+  Banana,
+  Carrot,
+  Cherry,
+  Salad,
+  Soup,
+  Egg,
+  Sandwich,
+  CupSoda,
   Coffee,
   ShoppingCart,
   Package,
@@ -158,6 +181,10 @@ export function describe(a: Pick<NfcAction, 'type' | 'params'>, ruleTitle?: (id:
       return `Einkaufsliste: ${s('item') || '–'}${s('spec') ? ` (${s('spec')})` : ''}`
     case 'notify':
       return `Mitteilung${p.to === 'both' ? ' an beide' : ''}: ${s('text') || '–'}`
+    case 'fresh': {
+      const d = Number(p.days) || 0
+      return `${s('title') || '–'} ist ${p.state === 'offen' ? 'offen' : 'da'}, hält ${d} ${d === 1 ? 'Tag' : 'Tage'}`
+    }
     case 'timer': {
       const min = Number(p.minutes) || 0
       const dur = min >= 60 ? `${String(Math.round((min / 60) * 100) / 100).replace('.', ',')} Std` : `${min} Min`

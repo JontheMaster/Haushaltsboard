@@ -12,6 +12,7 @@ import { hm as mealHm } from '../meals/mealStore'
 import { useTodos } from '../todos/useTodos'
 import { hm, usePlans } from '../transit/api'
 import { BriefingBudgetCard } from '../finance/FinanceBits'
+import { BriefingRememberCard } from '../remember/RememberHeader'
 import { useEnabledModules, useModuleConfig } from '../useModules'
 import { DayCurve } from './DayCurve'
 import { RevealText } from './RevealText'
@@ -265,6 +266,8 @@ export function MorningBriefing({ weather, onClose }: { weather: Weather | null;
               </div>
             </div>
           )}
+
+          <BriefingRememberCard style={enter()} />
 
           <BriefingBudgetCard style={enter()} />
 

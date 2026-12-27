@@ -66,6 +66,14 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
         if (minutes < 1 || minutes > 24 * 60) return 'Die Dauer muss zwischen 1 Minute und 24 Stunden liegen.'
         return { title: p('title').trim(), minutes, done_text: p('done_text').trim(), todo_title: p('todo_title').trim() }
       }
+      case 'fresh': {
+        const days = Math.round(Number(params.days) || 0)
+        const warn = Math.round(Number(params.warn_days ?? 1) || 0)
+        if (!p('title').trim()) return 'Gib an, worum es geht, z. B. Apfelmus.'
+        if (days < 1 || days > 365) return 'Gib an, wie viele Tage es hält (1 bis 365).'
+        if (warn < 0 || warn > days) return 'Bescheid geben geht frühestens an dem Tag, an dem du tippst.'
+        return { title: p('title').trim().slice(0, 60), state: params.state === 'offen' ? 'offen' : 'da', days, warn_days: warn }
+      }
       default:
         return {}
     }
@@ -272,6 +280,50 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink">Todo am Ende, ohne Person (optional)</span>
               <input value={p('todo_title')} onChange={(e) => set('todo_title', e.target.value)} placeholder="z. B. Wäsche holen" className={INPUT} />
+            </label>
+          </>
+        )}
+
+        {type === 'fresh' && (
+          <>
+            <label className="flex flex-col gap-2">
+              <span className="text-label text-ink">Was</span>
+              <input value={p('title')} maxLength={60} onChange={(e) => set('title', e.target.value)} placeholder="z. B. Apfelmus" className={INPUT} />
+            </label>
+            <Choice<string>
+              label="Wann tippst du"
+              options={[
+                { value: 'da', label: 'Wenn wir es kaufen' },
+                { value: 'offen', label: 'Wenn ich es aufmache' },
+              ]}
+              isSelected={(v) => v === (params.state ?? 'da')}
+              onSelect={(v) => set('state', v)}
+            />
+            <label className="flex flex-col gap-2">
+              <span className="text-label text-ink">Hält ab dann (Tage)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={365}
+                value={String(params.days ?? '')}
+                onChange={(e) => set('days', e.target.value === '' ? '' : Number(e.target.value))}
+                placeholder="z. B. 5"
+                className={INPUT}
+              />
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className="text-label text-ink">Bescheid geben (Tage vorher)</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={365}
+                value={String(params.warn_days ?? 1)}
+                onChange={(e) => set('warn_days', e.target.value === '' ? '' : Number(e.target.value))}
+                className={INPUT}
+              />
+              <span className="text-label text-ink-muted">Ab diesem Tag steht es groß an der Wand, um 9 Uhr kommt die Mitteilung.</span>
             </label>
           </>
         )}

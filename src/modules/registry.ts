@@ -8,6 +8,7 @@ import {
   TrendingUp,
   Wallet,
   Bell,
+  BellRing,
   CalendarDays,
   CalendarRange,
   Clock,
@@ -32,6 +33,8 @@ import {
   Zap,
   Tv,
 } from 'lucide-react'
+import { RememberHeader } from './remember/RememberHeader'
+import { RememberSettings } from './remember/RememberSettings'
 import { WidgetSettings } from './widget/WidgetSettings'
 import { FilmHeader } from './movies/FilmHeader'
 import { AstSettings } from './ast/Ast'
@@ -288,6 +291,17 @@ export const MODULES: ModuleDef[] = [
     stackOn: 'todos',
     useShow: useDartShow,
     phoneTiles: [{ id: 'spielplan', title: 'Dart', description: 'Laufende oder nächste Session mit allen Paarungen', icon: Target, Tile: DartPhoneTile }],
+  },
+  // „Nicht vergessen“ (27.12.2026): Lebensmittel mit Haltbarkeit per NFC-Sticker und Gewohnheiten („Mal wieder“), nur Karten oben und im Briefing
+  {
+    id: 'nichtvergessen',
+    title: 'Nicht vergessen',
+    description: 'Was noch da ist und bald weg muss, und was du mal wieder machen willst',
+    icon: BellRing,
+    phase: 7,
+    sizes: [],
+    Header: RememberHeader,
+    Settings: RememberSettings,
   },
   {
     id: 'massagen',

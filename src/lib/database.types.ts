@@ -792,6 +792,38 @@ export type Database = {
         Update: { sessions?: Json }
         Relationships: []
       }
+      fresh_items: {
+        Row: {
+          id: string
+          label: string
+          icon: string
+          state: string
+          started_on: string
+          expires_on: string
+          warn_on: string
+          notified_at: string | null
+          gone_at: string | null
+          started_by: string | null
+          action_id: string | null
+          created_at: string
+        }
+        // anlegen kann nur die Edge Function `nfc`
+        Insert: never
+        Update: { gone_at?: string | null }
+        Relationships: []
+      }
+      habits: {
+        Row: { id: string; label: string; icon: string; every_days: number; member: string | null; created_at: string }
+        Insert: { label: string; icon?: string; every_days?: number; member?: string | null }
+        Update: { label?: string; icon?: string; every_days?: number; member?: string | null }
+        Relationships: [Rel<'habits_member_fkey', 'member', 'members'>]
+      }
+      habit_log: {
+        Row: { id: string; habit_id: string; done_on: string; done_by: string | null; created_at: string }
+        Insert: { habit_id: string; done_on?: string; done_by?: string | null }
+        Update: { done_on?: string }
+        Relationships: [Rel<'habit_log_habit_id_fkey', 'habit_id', 'habits'>]
+      }
       massage_log: {
         Row: { id: string; member: string; delta: number; note: string | null; created_by: string | null; source: string; created_at: string }
         Insert: { member: string; delta: number; note?: string | null; created_by?: string | null; source?: string }
