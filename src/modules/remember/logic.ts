@@ -35,3 +35,18 @@ export function lastText(last: string | null, today: string): string {
   const n = daysBetween(last, today)
   return n <= 0 ? 'heute' : n === 1 ? 'gestern' : `vor ${n} Tagen`
 }
+
+/** Karte „Eingekauft“ nur nach einem Einkauf: wenn irgendwo Tage laufen oder mindestens drei Sachen abgehakt wurden */
+export const showBought = (rows: { fresh: unknown }[]) => rows.length >= 3 || rows.some((r) => r.fresh)
+
+/** „Banane 5 Tage, Eier 21 Tage“; „Äpfel“ und „Rote Äpfel“ teilen sich eine Haltbarkeit und stehen nur einmal da */
+export function runningText(rows: { fresh: { id: string; label: string; expires_on: string } | null }[], today: string): string {
+  const byId = new Map(rows.flatMap((r) => (r.fresh ? [[r.fresh.id, r.fresh] as const] : [])))
+  return [...byId.values()]
+    .map((f) => {
+      const n = Math.max(0, daysBetween(today, f.expires_on))
+      // geschützte Leerzeichen: „Eier 21“ und „Tage“ bleiben zusammen
+      return `${f.label}\u00a0${n}\u00a0${n === 1 ? 'Tag' : 'Tage'}`
+    })
+    .join(', ')
+}

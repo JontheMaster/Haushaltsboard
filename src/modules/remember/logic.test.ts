@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freshText, habitDue, isDue, lastText } from './logic'
+import { freshText, habitDue, isDue, lastText, runningText, showBought } from './logic'
 
 const today = '2026-12-31'
 
@@ -27,5 +27,20 @@ describe('Nicht vergessen', () => {
     expect(lastText(null, today)).toBe('noch nie')
     expect(lastText('2026-12-30', today)).toBe('gestern')
     expect(lastText('2026-12-21', today)).toBe('vor 10 Tagen')
+  })
+})
+
+describe('Eingekauft', () => {
+  const banane = { id: 'a', label: 'Banane', expires_on: '2027-01-05' }
+  const eier = { id: 'b', label: 'Eier', expires_on: '2027-01-01' }
+  it('nennt jede laufende Haltbarkeit einmal', () => {
+    expect(runningText([{ fresh: banane }, { fresh: null }, { fresh: banane }, { fresh: eier }], today)).toBe('Banane\u00a05\u00a0Tage, Eier\u00a01\u00a0Tag')
+    expect(runningText([{ fresh: null }], today)).toBe('')
+  })
+  it('Karte erst, wenn Tage laufen oder mehrere Sachen gekauft sind', () => {
+    expect(showBought([])).toBe(false)
+    expect(showBought([{ fresh: null }])).toBe(false)
+    expect(showBought([{ fresh: banane }])).toBe(true)
+    expect(showBought([{ fresh: null }, { fresh: null }, { fresh: null }])).toBe(true)
   })
 })

@@ -5,6 +5,7 @@ import { Sheet } from '../../components/Sheet'
 import { useMembers } from '../../lib/members'
 import { iconOf } from '../nfc/nfcStore'
 import { useEnabledModules } from '../useModules'
+import { BoughtCard } from './BoughtCard'
 import { FreshList } from './FreshList'
 import { freshText } from './logic'
 import { logHabit, undoHabit, useDueNow, useRemember, type Habit } from './rememberStore'
@@ -13,6 +14,7 @@ const UNDO_MS = 5000
 
 /**
  * Karten in der Wand-Kopfzeile bzw. oben am Handy:
+ * - nach dem Einkauf: was in Bring! abgehakt wurde und wo Tage laufen (`BoughtCard`)
  * - was bald weg muss (eine Karte für alles, antippen = Liste mit „Aufgegessen“)
  * - „Mal wieder“: eine Gewohnheit nach der anderen, antippen = gemacht (5 s Rückgängig)
  * - an der Wand beides zugleich: eine gemeinsame Karte (sonst wird die Kopfzeile mit Musik und Timer zu voll), antippen = beide Listen
@@ -42,6 +44,8 @@ export function RememberHeader({ variant }: { variant: 'wall' | 'phone' }) {
 
   return (
     <>
+      <BoughtCard />
+
       {both && (
         <button type="button" className="hb-meal-card hb-fresh-card hb-slot-item" data-kind="meal" onClick={() => setOpen(true)}>
           <span className="hb-recipe-img hb-meal-card-img hb-remember-img">

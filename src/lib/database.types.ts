@@ -842,6 +842,13 @@ export type Database = {
         Update: { gone_at?: string | null }
         Relationships: []
       }
+      // Einkauf aus Bring!, schreibt nur die Edge Function `bring`
+      bought_items: {
+        Row: { id: string; name: string; specification: string; bought_at: string; fresh_id: string | null; seen_at: string | null }
+        Insert: never
+        Update: { seen_at?: string | null }
+        Relationships: [Rel<'bought_items_fresh_id_fkey', 'fresh_id', 'fresh_items'>]
+      }
       habits: {
         Row: { id: string; label: string; icon: string; every_days: number; member: string | null; created_at: string }
         Insert: { label: string; icon?: string; every_days?: number; member?: string | null }
@@ -898,6 +905,8 @@ export type Database = {
     }
     Views: { [_ in never]: never }
     Functions: {
+      // Eingekauft abgleichen: Tage ändern oder starten (null = keine Tage)
+      bought_set_days: { Args: { p_id: string; p_days: number | null; p_warn?: number; p_icon?: string }; Returns: undefined }
       // Filme: Sterne eintragen, ohne die Bewertung der anderen Person zu überschreiben (0 = nicht mitgeschaut)
       // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
       tv_request: { Args: { p_type: string; p_source?: string; p_payload?: Json }; Returns: string }

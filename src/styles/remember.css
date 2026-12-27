@@ -139,3 +139,37 @@
 .hb-brief-card.is-remember h2 {
   color: var(--highlight-ink);
 }
+
+/* „Eingekauft“: ruhige Karte wie Timer, das Gelb bleibt für „muss weg“ */
+.hb-bought-card {
+  border: 1px solid var(--line);
+}
+.hb-bought-row {
+  flex-wrap: wrap;
+}
+.hb-bought-row > .hb-remember-dot + span {
+  flex-basis: 120px;
+}
+.hb-bought-edit {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.hb-bought-edit .hb-stepper {
+  background: var(--surface-raised);
+}
+.hb-bought-edit .hb-stepper-value {
+  min-width: 68px;
+}
+/* Handy: nur der Haken, damit die Lebensmittel mit ihren Tagen Platz haben */
+@media (max-width: 700px) {
+  .hb-bought-go {
+    display: none;
+  }
+  .hb-bought-card .hb-meal-card-title {
+    font-size: 18px;
+    line-height: 22px;
+  }
+}
