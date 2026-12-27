@@ -833,9 +833,10 @@ function houseWidget(w, data, stale) {
   const status = stale ? 'offline' : !data.home ? '' : quiet ? (large ? 'alles ruhig' : 'nichts an') : rows.length === 1 ? '1 Ding läuft' : `${rows.length} Dinge laufen`
   const sub = [wx ? `${wx.temp}°` : '', status].filter(Boolean).join(' · ')
   const idle = { sym: 'moon.zzz.fill', label: large ? 'Gerade ist nichts an' : 'Alles ruhig', color: C.muted }
-  // klein und mittel: Ist im Haus nichts los, steht dort das laufende Spiel
+  // Drei Zeilen: Ein laufendes Spiel hat immer eine davon, was dafür wegfällt, zeigen die Fenster (klein: nur, wenn nichts an ist)
   const live = liveGames(data).map((g) => gameLine(g, data))
-  const lines = [...rows, ...live].length ? [...rows, ...live] : [idle]
+  const shown = live.length ? rows.slice(0, 2) : rows
+  const lines = [...shown, ...live].length ? [...shown, ...live] : [idle]
 
   if (small) {
     w.setPadding(12, 13, 9, 13)
@@ -853,11 +854,11 @@ function houseWidget(w, data, stale) {
     panel.spacing = 4
     panel.size = new Size(W - 36, ground - 16)
     // ist wenig los, stehen darunter noch Sport, Essen und Todos von heute
-    const extra = liveGames(data).map((g) => gameLine(g, data))
+    const extra = [...live]
     if (data.meal && !(data.home && data.home.cooking)) extra.push({ sym: 'fork.knife', label: data.meal.time ? `${data.meal.time} ${data.meal.title}` : data.meal.title, color: C.muted })
     extra.push(...nextGames(data).slice(0, 1).map((g) => gameLine(g, data)))
     if (data.todos && data.todos.count) extra.push({ sym: 'checklist', label: data.todos.count === 1 ? data.todos.items[0].title : `${data.todos.count} Todos · ${data.todos.items[0].title}`, color: C.muted })
-    for (const r of [...(rows.length ? rows : [idle]), ...extra].slice(0, 3)) homeRow(panel, r)
+    for (const r of [...(shown.length ? shown : [idle]), ...extra].slice(0, 3)) homeRow(panel, r)
     panel.addSpacer()
     return
   }
