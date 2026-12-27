@@ -4,6 +4,8 @@
 //
 // Das Widget passt sich an: oben steht immer, was gerade am wichtigsten ist („Fokus“):
 //   Weg (ab 1 Std vor dem Losgehen) > laufender/gleich beginnender Termin > Kochen > abends: morgen > sonst: der Tag.
+//
+// Dazu drei gezeichnete Widgets (27.12.2026), gewählt über „Widget bearbeiten → Parameter“: haus, bogen, foto. Leer = Übersicht.
 
 const API = 'https://cdfjglisfkhbkrklkxek.supabase.co/functions/v1/widget?t='
 const APP = 'https://jonthemaster.github.io/Haushaltsboard/'
@@ -27,18 +29,38 @@ const C = {
   lateSoft: dyn('#F8DEDA', '#3A1E1C'),
 }
 
-const family = config.widgetFamily || 'medium'
+// Aussehen aus dem Feld „Parameter“ des Widgets; beim Antippen von „Abspielen“ in Scriptable fragt es nach
+const VIEWS = { haus: 'Unser Haus', bogen: 'Tagesbogen', foto: 'Foto des Tages' }
+let view = Object.keys(VIEWS).find((v) => String(args.widgetParameter || '').toLowerCase().includes(v)) || ''
+let family = config.widgetFamily || 'medium'
+if (!config.runsInWidget) {
+  const ask = new Alert()
+  ask.title = 'Vorschau'
+  ask.message = 'Den Namen trägst du später im Widget bei „Parameter“ ein: haus, bogen oder foto.'
+  for (const v of Object.keys(VIEWS)) ask.addAction(VIEWS[v])
+  ask.addAction('Übersicht')
+  ask.addCancelAction('Abbrechen')
+  const i = await ask.presentSheet()
+  if (i < 0) return
+  view = Object.keys(VIEWS)[i] || ''
+  if (view === 'haus') family = 'large'
+}
+// auf den Bildern steht immer helle Schrift
+if (view) {
+  Object.assign(C, { ink: new Color('#EEF2EC'), muted: new Color('#A2AFA8'), accent: new Color('#F4BE82'), me: new Color('#A9C7E6'), ok: new Color('#BCD49A'), late: new Color('#F0897A') })
+}
+
 const small = family === 'small'
 const large = family === 'large'
 const fm = FileManager.local()
-const cachePath = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-daten.json')
+const cachePath = fm.joinPath(fm.documentsDirectory(), view ? `haushaltsboard-daten-${view}.json` : 'haushaltsboard-daten.json')
 const now = new Date()
 
 // ───────── Daten ─────────
 
 async function load() {
   try {
-    const req = new Request(API + TOKEN)
+    const req = new Request(API + TOKEN + (view ? `&v=${view}` : ''))
     req.timeoutInterval = 20
     const data = await req.loadJSON()
     if (data && !data.error) {
@@ -320,7 +342,7 @@ function agenda(parent, data, focus, maxRows) {
   const events = evening ? (data.events && data.events.tomorrow) || [] : todayLeft(data)
   // was die Karte schon zeigt, nicht doppelt
   const tomorrowFirst = !(data.trip && data.trip.leaveTime) ? ((data.events && data.events.tomorrow) || [])[0] : null
-  const shown = focus.kind === 'event' ? focus.event : focus.kind === 'day' ? nextTimed(data) : evening ? tomorrowFirst : null
+  const shown = focus.shown !== undefined ? focus.shown : focus.kind === 'event' ? focus.event : focus.kind === 'day' ? nextTimed(data) : evening ? tomorrowFirst : null
   for (const e of events) {
     if (shown && e.title === shown.title && e.time === shown.time) continue
     const running = !evening && isRunning(e)
@@ -422,6 +444,596 @@ function footer(parent, data, stale) {
   text(parent, stale ? `offline · ${when}` : when, F.tiny, C.muted)
 }
 
+// ───────── Gezeichnete Widgets: Haus, Bogen, Foto (27.12.2026) ─────────
+// Bild = Hintergrund (DrawContext), Texte liegen als echte Widget-Texte darüber, damit Countdowns weiterlaufen.
+
+/** Breite × Höhe der Widgets je nach iPhone (Scriptable verrät sie nicht); unbekannt = nächstkleineres Gerät */
+function widgetSize() {
+  const s = Device.screenSize()
+  const width = Math.min(s.width, s.height)
+  const height = Math.max(s.width, s.height)
+  const table = [
+    // Breite, Höhe des Bildschirms → klein, Breite mittel/groß, Höhe groß
+    [428, 900, 170, 364, 382],
+    [414, 890, 169, 360, 379],
+    [414, 0, 159, 348, 357],
+    [390, 0, 158, 338, 354],
+    [375, 800, 155, 329, 345],
+    [375, 0, 148, 321, 324],
+    [360, 0, 155, 329, 345],
+    [0, 0, 141, 292, 311],
+  ]
+  const [, , side, wide, tall] = table.find(([w, h]) => width >= w && height >= h)
+  return new Size(small ? side : wide, large ? tall : side)
+}
+
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('')
+
+/** Zeichenstift mit eigenem Maßstab: Koordinaten wie in einer SVG (Pfade mit M L Q C Z, nur Großbuchstaben) */
+function pen(ctx, s = 1, ox = 0, oy = 0) {
+  const X = (x) => ox + x * s
+  const Y = (y) => oy + y * s
+  const col = (c, a = 1) => new Color(c, a)
+  const parse = (d) => {
+    const path = new Path()
+    const ends = []
+    let closed = false
+    for (const [, cmd, rest] of d.matchAll(/([MLQCZ])([^MLQCZ]*)/g)) {
+      const n = (rest.match(/-?[\d.]+/g) || []).map(Number)
+      const pts = []
+      for (let i = 0; i < n.length; i += 2) pts.push(new Point(X(n[i]), Y(n[i + 1])))
+      if (cmd === 'M') path.move(pts[0])
+      else if (cmd === 'L') pts.forEach((p) => path.addLine(p))
+      else if (cmd === 'Q') path.addQuadCurve(pts[1], pts[0])
+      else if (cmd === 'C') path.addCurve(pts[2], pts[0], pts[1])
+      else (closed = true), path.closeSubpath()
+      if (pts.length) ends[cmd === 'M' ? 0 : 1] = pts[pts.length - 1]
+    }
+    return { path, ends: closed ? [] : ends }
+  }
+  const p = {
+    at: (dx, dy, k = 1) => pen(ctx, s * k, X(dx), Y(dy)),
+    rect(x, y, w, h, c, a) {
+      ctx.setFillColor(col(c, a))
+      ctx.fillRect(new Rect(X(x), Y(y), w * s, h * s))
+    },
+    round(x, y, w, h, r, c, a) {
+      const path = new Path()
+      path.addRoundedRect(new Rect(X(x), Y(y), w * s, h * s), r * s, r * s)
+      ctx.addPath(path)
+      ctx.setFillColor(col(c, a))
+      ctx.fillPath()
+    },
+    dot(x, y, r, c, a) {
+      ctx.setFillColor(col(c, a))
+      ctx.fillEllipse(new Rect(X(x - r), Y(y - r), 2 * r * s, 2 * r * s))
+    },
+    oval(x, y, rx, ry, c, a) {
+      ctx.setFillColor(col(c, a))
+      ctx.fillEllipse(new Rect(X(x - rx), Y(y - ry), 2 * rx * s, 2 * ry * s))
+    },
+    fill(d, c, a) {
+      ctx.addPath(parse(d).path)
+      ctx.setFillColor(col(c, a))
+      ctx.fillPath()
+    },
+    /** Linie mit runden Enden (DrawContext kennt nur gerade) */
+    line(d, width, c) {
+      const { path, ends } = parse(d)
+      ctx.addPath(path)
+      ctx.setStrokeColor(col(c))
+      ctx.setLineWidth(width * s)
+      ctx.strokePath()
+      ctx.setFillColor(col(c))
+      for (const e of ends) ctx.fillEllipse(new Rect(e.x - (width * s) / 2, e.y - (width * s) / 2, width * s, width * s))
+    },
+  }
+  return p
+}
+
+function canvas(size) {
+  const ctx = new DrawContext()
+  ctx.size = size
+  ctx.opaque = true
+  ctx.respectScreenScale = true
+  return ctx
+}
+
+// ───────── Himmel ─────────
+
+const minutesOf = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+
+/** Tageszeit am Himmel: Tag, Nacht oder rund um Sonnenauf- und -untergang */
+function skyPhase(wx) {
+  const m = now.getHours() * 60 + now.getMinutes()
+  const up = wx && wx.sunrise ? minutesOf(wx.sunrise) : 420
+  const down = wx && wx.sunset ? minutesOf(wx.sunset) : 1140
+  if (Math.abs(m - up) <= 40 || Math.abs(m - down) <= 40) return 'dusk'
+  return m > up && m < down ? 'day' : 'night'
+}
+
+// durchgehend so dunkel, dass weiße Schrift überall gut lesbar bleibt
+const SKY = {
+  day: { top: '#28587C', bottom: '#417A98', hill: '#2F5E45', hillBack: '#3B6E55', wall: '#8A7565', off: '#4A4844' },
+  dusk: { top: '#2A2744', bottom: '#94502F', hill: '#1F3529', hillBack: '#33483A', wall: '#665149', off: '#302B2D' },
+  night: { top: '#0F1722', bottom: '#1C2B3B', hill: '#15231B', hillBack: '#1B2D26', wall: '#4B413E', off: '#26262A' },
+}
+
+const isRain = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95
+const isSnow = (c) => (c >= 71 && c <= 77) || c === 85 || c === 86
+
+/** Himmel mit Sternen, Wolken, Regen oder Schnee; `floor` = bis wohin er sichtbar ist */
+function drawSky(p, W, H, floor, phase, code) {
+  const sky = SKY[phase]
+  // Verlauf aus ganzen 2-Punkt-Streifen, sonst sieht man Nähte
+  for (let y = 0; y < H; y += 2) p.rect(0, y, W, 2, mix(sky.top, sky.bottom, Math.min(1, y / floor)))
+  // feste Streuung, damit das Bild beim Aktualisieren nicht springt
+  const spread = (n, fn) => {
+    for (let i = 1; i <= n; i++) fn(((i * 0.618034) % 1) * W, ((i * 0.754878) % 1) * floor, i)
+  }
+  if (phase === 'night' && code <= 2) spread(Math.round((W * floor) / 2200), (x, y, i) => p.dot(x, y * 0.8, i % 3 ? 0.7 : 1.1, '#D6E4F2', 0.8))
+  if (code >= 2) {
+    const cloud = (x, y, k) => {
+      const a = phase === 'day' ? 0.24 : 0.1
+      p.fill(`M${x} ${y} C${x - 14 * k} ${y} ${x - 14 * k} ${y - 16 * k} ${x + 2 * k} ${y - 16 * k} C${x + 6 * k} ${y - 32 * k} ${x + 32 * k} ${y - 32 * k} ${x + 36 * k} ${y - 17 * k} C${x + 54 * k} ${y - 20 * k} ${x + 56 * k} ${y} ${x + 42 * k} ${y} Z`, '#FFFFFF', a)
+    }
+    cloud(W * 0.62, floor * 0.3, 0.9)
+    if (code >= 3) cloud(W * 0.1, floor * 0.52, 0.7)
+  }
+  if (isRain(code)) spread(Math.round((W * floor) / 1500), (x, y) => p.line(`M${x} ${y} L${x - 2} ${y + 7}`, 1, mix(sky.bottom, '#CFE3F5', 0.45)))
+  if (isSnow(code)) spread(Math.round((W * floor) / 1200), (x, y, i) => p.dot(x, y, i % 3 ? 1.3 : 2, '#FFFFFF', 0.85))
+}
+
+// ───────── Unser Haus ─────────
+
+const LIT = '#F0D794'
+const TV_LIGHT = '#A9C7E6'
+
+/** Symbole in den Fenstern, je 44 × 46; `c` = Farbe, `bg` = Fenster */
+const WINDOW_ART = {
+  ast(p, c, bg, on) {
+    p.line('M9 41 C12 32 18 30 21 24 C24 17 30 16 34 8', 2.6, c)
+    p.line('M21 24 C17 22 13 18 14 12', 1.8, c)
+    p.line('M25 18 C30 20 34 24 34 30', 1.8, c)
+    if (on) for (const [x, y] of [[13, 33], [21, 24], [28, 15], [34, 8], [14, 12], [34, 30]]) p.dot(x, y, 2.4, '#C4551C')
+  },
+  music(p, c) {
+    p.oval(14.5, 33, 5, 4, c)
+    p.oval(30.5, 30, 5, 4, c)
+    p.line('M18.4 33 L18.4 14', 2.2, c)
+    p.line('M34.4 30 L34.4 11', 2.2, c)
+    p.fill('M17.3 13 L35.5 9.4 L35.5 15.4 L17.3 19 Z', c)
+  },
+  tv(p, c, bg) {
+    p.round(7, 11, 30, 20, 3, c)
+    p.round(9.5, 13.5, 25, 15, 1.5, bg)
+    p.line('M16 35 L28 35', 2.4, c)
+  },
+  film(p, c, bg) {
+    WINDOW_ART.tv(p, c, bg)
+    p.fill('M19 16.5 L27 21 L19 25.5 Z', c)
+  },
+  playstation(p, c, bg) {
+    p.fill('M13 15 C18 13 26 13 31 15 C37 17 40 32 36 34 C32 36 31 28 27 27 L17 27 C13 28 12 36 8 34 C4 32 7 17 13 15 Z', c)
+    p.line('M13 20.5 L18 20.5', 1.8, bg)
+    p.line('M15.5 18 L15.5 23', 1.8, bg)
+    p.dot(28, 18.6, 1.4, bg)
+    p.dot(31, 21.6, 1.4, bg)
+  },
+  washer(p, c, bg) {
+    p.round(10, 7, 24, 32, 4, c)
+    p.dot(22, 26, 8.4, bg)
+    p.dot(22, 26, 5.4, c)
+    p.line('M14.5 12.5 L20 12.5', 2, bg)
+    p.dot(29, 12.5, 1.6, bg)
+  },
+  timer(p, c, bg) {
+    p.dot(22, 24, 13, c)
+    p.dot(22, 24, 10, bg)
+    p.line('M22 24 L22 17.5', 2.2, c)
+    p.line('M22 24 L26.5 26.5', 2.2, c)
+  },
+  cook(p, c, bg, on) {
+    p.round(10, 23, 24, 15, 4, c)
+    p.line('M7 25.5 L37 25.5', 2.8, c)
+    if (on) for (const x of [17, 27]) p.line(`M${x} 19 C${x - 4} 16 ${x + 4} 12 ${x} 8`, 2, c)
+    else p.line('M19 20 L25 20', 2.4, c)
+  },
+}
+
+const isWash = (label) => /w(a|ä)sch|trockner/i.test(label)
+const PERSON = (color) => (/b$|berry/.test(color) ? '#D58AAE' : '#8FB4D8')
+
+/** Haus in eigenen Koordinaten: 212 breit (54–266), Boden bei y = 274, Kamin bis y = 60 */
+function drawHouse(p, home, timers, phase, code) {
+  const sky = SKY[phase]
+  const cooking = home && home.cooking
+  if (cooking) for (const [x, y, r, a] of [[218, 66, 6, 0.4], [225, 52, 8, 0.28], [222, 35, 10, 0.18]]) p.dot(x, y, r, '#E7ECE5', a)
+  p.rect(206, 78, 18, 40, '#5A3326')
+  p.rect(203, 74, 24, 7, '#6B3E2E')
+  p.rect(70, 126, 180, 148, sky.wall)
+  p.fill('M50 132 L160 62 L270 132 Z', '#7A3F28')
+  if (isSnow(code)) p.fill('M50 132 L160 62 L270 132 L246 126 L222 117 L190 100 L160 82 L128 99 L98 118 L74 126 Z', '#F3F5F0')
+  // Dachfenster: leuchtet, sobald irgendwas läuft
+  const timer = timers[0]
+  const tv = home && home.tv
+  const slots = [
+    [84, 142, 'ast', home && home.ast, LIT],
+    [138, 142, 'music', home && home.music, LIT],
+    [192, 142, tv ? tv.kind : 'tv', tv, TV_LIGHT],
+    [84, 208, timer && !isWash(timer.label) ? 'timer' : 'washer', timer, LIT],
+    [192, 208, 'cook', cooking, LIT],
+  ]
+  p.dot(160, 107, 11, slots.some((s) => s[3]) ? LIT : sky.off)
+  for (const [x, y, art, on, light] of slots) {
+    const bg = on ? light : sky.off
+    if (on) p.round(x - 5, y - 5, 54, 56, 9, light, 0.16)
+    p.round(x, y, 44, 46, 5, bg)
+    WINDOW_ART[art](p.at(x, y), on ? (light === TV_LIGHT ? '#1C3247' : '#5A3F0A') : mix(sky.off, '#FFFFFF', 0.2), bg, !!on)
+    p.rect(x - 2, y + 46, 48, 3, mix(sky.wall, '#000000', 0.25))
+  }
+  p.fill('M144 274 L144 224 C144 206 176 206 176 224 L176 274 Z', '#A84E1C')
+  p.dot(169, 247, 2.2, '#F7E4AA')
+}
+
+/** Auto auf dem Weg nach Hause: je weiter, desto näher am Haus */
+function drawCar(p, drive) {
+  const c = PERSON(drive.color)
+  p.fill('M0 14 L0 9 C0 6 3 5 7 5 L12 0 L23 0 L29 5 C34 6 35 7 35 10 L35 14 Z', c)
+  p.fill('M10 5 L13.4 1.6 L17 1.6 L17 5 Z M18.6 5 L18.6 1.6 L22.2 1.6 L26 5 Z', '#16202C', 0.7)
+  p.dot(8, 14, 3.4, '#0A0F0D')
+  p.dot(27, 14, 3.4, '#0A0F0D')
+  p.dot(34, 9, 1.5, '#F7E4AA')
+}
+
+/** Fortschritt jetzt (die Daten können ein paar Minuten alt sein) */
+function driveProgress(d) {
+  const from = Date.parse(d.checkedAt)
+  const to = Date.parse(d.etaIso)
+  const share = to > from ? Math.min(1, Math.max(0, (now.getTime() - from) / (to - from))) : 1
+  return Math.min(1, d.progress + (1 - d.progress) * share)
+}
+
+/** Was läuft, das Wichtigste zuerst */
+function homeRows(data, timers) {
+  const h = data.home
+  if (!h) return [{ sym: 'wifi.slash', label: large ? 'Stand gerade nicht bekannt' : 'Kein Stand', color: C.muted }]
+  const rows = []
+  for (const d of h.drives) {
+    rows.push({ sym: 'car.fill', label: large ? (d.name === data.name ? `Du bist um ${d.eta} da` : `${d.name} kommt um ${d.eta}`) : `${d.name} ${d.eta}`, color: new Color(PERSON(d.color)), late: d.delayMin >= 3 ? `+${d.delayMin}` : null })
+  }
+  for (const t of timers) rows.push({ sym: isWash(t.label) ? 'washer' : 'timer', label: t.label, until: at(t.endIso), end: t.end, color: C.accent })
+  if (h.cooking) rows.push({ sym: 'fork.knife', label: h.cooking.title, color: C.accent })
+  if (h.tv) rows.push({ sym: { playstation: 'gamecontroller.fill', film: 'film', tv: 'tv.fill' }[h.tv.kind], label: h.tv.kind === 'film' ? h.tv.title : `${h.tv.title} läuft`, color: new Color(TV_LIGHT) })
+  if (h.music) rows.push({ sym: 'music.note', label: `${h.music.title} · ${h.music.speaker}`, color: C.accent })
+  if (h.ast) rows.push({ sym: 'leaf.fill', label: 'Der Ast leuchtet', color: C.ok })
+  return rows
+}
+
+function homeRow(parent, r) {
+  const row = hstack(parent, 7)
+  symbol(row, r.sym, 13, r.color)
+  const label = text(row, r.label, F.body, C.ink)
+  if (label && small) label.minimumScaleFactor = 0.7
+  // im kleinen Widget reicht die Ankunftszeit, sie enthält die Verspätung schon
+  if (r.late && !small) text(row, r.late, F.time, C.late)
+  // Countdown nur im großen Widget, sonst ist es zu eng
+  if (r.until && !large) text(row, r.end, F.time, C.accent)
+  if (r.until && large) {
+    row.addSpacer()
+    const d = row.addDate(r.until)
+    d.applyTimerStyle()
+    d.font = F.time
+    d.textColor = C.accent
+    d.lineLimit = 1
+    d.rightAlignText()
+  }
+}
+
+function houseWidget(w, data, stale) {
+  const size = widgetSize()
+  const { width: W, height: H } = size
+  const wx = data.weather
+  const phase = skyPhase(wx)
+  const code = wx ? wx.code : 0
+  const timers = (data.timers || []).filter((t) => minsUntil(at(t.endIso)) > 0)
+  const rows = homeRows(data, timers)
+
+  // Boden und Haus: groß = Mitte, mittel = links, klein = ganze Fläche
+  const ground = large ? 78 : small ? 34 : 20
+  const s = large ? W / 330 : (H - ground - 8) / 218
+  const floor = H - ground
+  const ox = large ? (W - 320 * s) / 2 : small ? W / 2 - 160 * s : 18 - 50 * s
+  const ctx = canvas(size)
+  const p = pen(ctx)
+  drawSky(p, W, H, floor, phase, code)
+  if (large && phase !== 'dusk' && code <= 2) {
+    p.dot(W - 40, 40, 16, phase === 'day' ? '#F2CF73' : '#F7E4AA')
+    if (phase === 'night') p.dot(W - 47, 35, 14, mix(SKY.night.top, SKY.night.bottom, 0.12))
+  }
+  p.fill(`M0 ${floor - 24} Q${W * 0.25} ${floor - 58} ${W * 0.55} ${floor - 30} Q${W * 0.8} ${floor - 12} ${W} ${floor - 44} L${W} ${H} L0 ${H} Z`, SKY[phase].hillBack)
+  p.fill(`M0 ${floor - 8} Q${W * 0.3} ${floor - 26} ${W * 0.62} ${floor - 10} Q${W * 0.85} ${floor - 2} ${W} ${floor - 20} L${W} ${H} L0 ${H} Z`, SKY[phase].hill)
+  const house = p.at(ox, floor - 274 * s, s)
+  drawHouse(house, data.home, timers, phase, code)
+  p.rect(0, floor, W, ground, '#0E1412')
+  if (isSnow(code)) p.rect(0, floor - 1, W, 3, '#F3F5F0')
+  const drives = (data.home && data.home.drives) || []
+  // links vom Haus ist wenig Platz: Das Auto kommt aus dem Bild gefahren und hält neben der Wand
+  const k = large ? 1 : 0.62
+  if (drives[0]) drawCar(p.at(-20 * k + (ox + 68 * s - 17 * k) * driveProgress(drives[0]), floor - 16 * k, k), drives[0])
+  if (drives[1] && large) drawCar(p.at(W - 14 - (W - 14 - (ox + 252 * s)) * driveProgress(drives[1]), floor - 16, 1), drives[1])
+  w.backgroundImage = ctx.getImage()
+
+  const quiet = data.home && !rows.length
+  const status = stale ? 'offline' : !data.home ? '' : quiet ? (large ? 'alles ruhig' : 'nichts an') : rows.length === 1 ? '1 Ding läuft' : `${rows.length} Dinge laufen`
+  const sub = [wx ? `${wx.temp}°` : '', status].filter(Boolean).join(' · ')
+  const idle = { sym: 'moon.zzz.fill', label: large ? 'Gerade ist nichts an' : 'Alles ruhig', color: C.muted }
+
+  if (small) {
+    w.setPadding(12, 13, 9, 13)
+    w.addSpacer()
+    homeRow(w, rows[0] || idle)
+    return
+  }
+  if (large) {
+    w.setPadding(16, 18, 12, 18)
+    text(w, 'Zuhause', Font.boldRoundedSystemFont(20), C.ink)
+    text(w, sub, F.small, C.ink)
+    w.addSpacer()
+    const panel = w.addStack()
+    panel.layoutVertically()
+    panel.spacing = 4
+    panel.size = new Size(W - 36, ground - 16)
+    // ist wenig los, stehen darunter noch Essen und Todos von heute
+    const extra = []
+    if (data.meal && !(data.home && data.home.cooking)) extra.push({ sym: 'fork.knife', label: data.meal.time ? `${data.meal.time} ${data.meal.title}` : data.meal.title, color: C.muted })
+    if (data.todos && data.todos.count) extra.push({ sym: 'checklist', label: data.todos.count === 1 ? data.todos.items[0].title : `${data.todos.count} Todos · ${data.todos.items[0].title}`, color: C.muted })
+    for (const r of [...(rows.length ? rows : [idle]), ...extra].slice(0, 3)) homeRow(panel, r)
+    panel.addSpacer()
+    return
+  }
+  // mittel: Text rechts neben dem Haus
+  const left = ox + 270 * s + 12
+  w.setPadding(14, left, 12, 14)
+  const col = w.addStack()
+  col.layoutVertically()
+  col.size = new Size(W - left - 14, H - 26)
+  text(col, 'Zuhause', Font.boldRoundedSystemFont(17), C.ink)
+  text(col, sub, F.small, C.ink)
+  col.addSpacer()
+  for (const r of rows.length ? rows.slice(0, 3) : [idle]) {
+    homeRow(col, r)
+    col.addSpacer(5)
+  }
+  col.addSpacer(ground - 12)
+}
+
+// ───────── Tagesbogen ─────────
+
+const CAL = { blue: '#8FB4D8', berry: '#D58AAE', orange: '#F0A066', yellow: '#E8C35A', lilac: '#BBA2E8', purple: '#9677CC', forest: '#66A985', lime: '#A8D182', coral: '#EE9B86' }
+const DAY_FROM = 6 * 60
+
+/** Was als Nächstes kommt: kleine Zeile (Text oder mitlaufende Zeit) und große Zeile */
+function nextUp(data) {
+  const t = data.trip
+  if (t && t.leaveAt && minsUntil(at(t.leaveAt)) < 60 && minsUntil(at(t.dep)) > -1) {
+    return minsUntil(at(t.leaveAt)) <= 0
+      ? { label: `${t.title} um ${t.startTime}`, big: 'Jetzt los!', urgent: true }
+      : { label: `Los um ${t.leaveTime} · ${t.title}`, live: at(t.leaveAt), urgent: true }
+  }
+  const timed = todayLeft(data).filter((e) => !e.allDay)
+  const running = timed.find(isRunning)
+  const coming = timed.find((e) => !isRunning(e))
+  if (running && !(coming && minsUntil(at(coming.startIso)) <= 30)) return { label: `Jetzt bis ${running.end}`, big: running.title, event: running }
+  if (coming) return { labelLive: at(coming.startIso), big: `${coming.title} ${coming.time}`, event: coming }
+  if (data.meal && data.meal.time && minutesOf(data.meal.time) > now.getHours() * 60 + now.getMinutes()) return { label: `Kochen um ${data.meal.time}`, big: data.meal.title }
+  if (!data.events) return { label: 'Kalender', big: 'Gerade nicht geladen' }
+  const next = data.events.tomorrow.find((e) => !e.allDay)
+  if (next) return { label: `Morgen um ${next.time}`, big: next.title, event: next }
+  // nur Ganztägiges (Urlaub, Ferien): heute vor morgen
+  const today = todayLeft(data).find((e) => e.allDay)
+  if (today) return { label: 'Heute ganztägig', big: today.title, event: today }
+  if (data.events.tomorrow[0]) return { label: 'Morgen', big: data.events.tomorrow[0].title, event: data.events.tomorrow[0] }
+  return { label: 'Heute und morgen', big: 'Keine Termine' }
+}
+
+function arcWidget(w, data, stale) {
+  const size = widgetSize()
+  const { width: W, height: H } = size
+  const wx = data.weather
+  const phase = skyPhase(wx)
+  const code = wx ? wx.code : 0
+  const area = large ? 190 : H // oberer Teil mit dem Bogen
+  const base = area * (small ? 0.5 : 0.7)
+  const rise = area * (small ? 0.34 : 0.52)
+  const m = small ? 18 : 26
+  const spot = (t) => [m + (W - 2 * m) * t, base - rise * 4 * t * (1 - t)]
+  const share = (min) => Math.min(1, Math.max(0, (min - DAY_FROM) / (24 * 60 - DAY_FROM)))
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const here = share(nowMin)
+
+  const ctx = canvas(size)
+  const p = pen(ctx)
+  drawSky(p, W, H, area, phase, code)
+  const hill = area - (small ? 34 : 32)
+  p.fill(`M0 ${hill} Q${W * 0.25} ${hill - 16} ${W * 0.55} ${hill - 1} Q${W * 0.8} ${hill + 8} ${W} ${hill - 10} L${W} ${H} L0 ${H} Z`, SKY[phase].hill)
+  if (large) p.rect(0, area, W, H - area, '#121917')
+  const arc = (from, to) => {
+    let d = ''
+    for (let i = 0; i <= 60; i++) {
+      const [x, y] = spot(from + ((to - from) * i) / 60)
+      d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)} `
+    }
+    return d
+  }
+  const track = mix(SKY[phase].top, '#FFFFFF', 0.26)
+  p.line(arc(0, 1), 5, track)
+  if (here > 0.01) p.line(arc(0, here), 5, '#F4BE82')
+  // Punkte: Termine in ihrer Kalenderfarbe, Essen aprikose; Vergangenes klein
+  const dots = ((data.events && data.events.arc) || []).map((e) => ({ min: minutesOf(e.time), c: CAL[String(e.color).replace('cal-', '')] || CAL.blue, past: minsUntil(at(e.endIso)) <= 0 }))
+  if (data.meal && data.meal.time) dots.push({ min: minutesOf(data.meal.time), c: '#F4BE82', past: false })
+  for (const d of dots) {
+    const [x, y] = spot(share(d.min))
+    const r = d.past ? 4 : small ? 6 : 7
+    p.dot(x, y, r + 3, mix(SKY[phase].top, SKY[phase].bottom, y / area))
+    p.dot(x, y, r, d.c, d.past ? 0.6 : 1)
+  }
+  const [sx, sy] = spot(here)
+  const sun = phase === 'night' ? '#E7ECE5' : phase === 'dusk' ? '#F0A066' : '#F2CF73'
+  p.dot(sx, sy, small ? 15 : 19, sun, 0.22)
+  p.dot(sx, sy, small ? 9 : 12, sun)
+  if (phase === 'night') for (const [dx, dy, r] of [[-3, -3, 2.4], [4, 2, 1.8], [-1, 5, 1.4]]) p.dot(sx + dx, sy + dy, r, '#C3CCC6')
+  w.backgroundImage = ctx.getImage()
+
+  const next = nextUp(data)
+  const centered = (el) => {
+    el.centerAlignText()
+    el.lineLimit = 1
+    el.minimumScaleFactor = 0.65
+    return el
+  }
+  w.setPadding(0, small ? 11 : 16, small ? 11 : large ? 12 : 9, small ? 11 : 16)
+  w.addSpacer(small ? base + 4 : area * 0.37)
+  if (next.labelLive) centered(liveRelative(w, next.labelLive, F.small, C.ink))
+  else centered(text(w, next.label, F.small, C.ink))
+  const bigFont = Font.boldRoundedSystemFont(small ? 16 : 20)
+  if (next.live) centered(liveRelative(w, next.live, bigFont, next.urgent ? C.accent : C.ink))
+  else centered(text(w, next.big, bigFont, next.urgent ? C.accent : C.ink))
+  if (large) w.addSpacer(area * 0.63 - 40 - 24)
+  else w.addSpacer()
+
+  // Zeile auf dem Hügel: Todos, Timer oder Essen, Wetter
+  const row = hstack(w, 5)
+  const n = data.todos ? data.todos.count : 0
+  symbol(row, n ? 'checklist' : 'checkmark.circle.fill', 12, C.ok)
+  text(row, n ? (n === 1 ? '1 Todo' : `${n} Todos`) : 'Alles erledigt', F.small, C.ink)
+  row.addSpacer()
+  const timer = (data.timers || []).find((t) => minsUntil(at(t.endIso)) > 0)
+  if (!small && timer) {
+    symbol(row, isWash(timer.label) ? 'washer' : 'timer', 12, C.accent)
+    text(row, `fertig ${timer.end}`, F.small, C.ink)
+    row.addSpacer()
+  } else if (!small && data.meal) {
+    symbol(row, 'fork.knife', 12, C.accent)
+    text(row, data.meal.time ? `${data.meal.time} ${data.meal.title}` : data.meal.title, F.small, C.ink)
+    row.addSpacer()
+  }
+  if (stale) symbol(row, 'wifi.slash', 11, C.muted)
+  if (wx) {
+    symbol(row, weatherSymbol(wx.code, wx.isDay), 13, C.me)
+    text(row, small ? `${wx.temp}°` : `${wx.temp}° bis ${wx.max}°`, F.small, C.ink)
+  }
+  if (large) {
+    w.addSpacer(18)
+    // was groß im Bogen steht, nicht noch mal in der Liste
+    agenda(w, data, { ...pickFocus(data), shown: next.event || null }, 7)
+    w.addSpacer()
+  }
+}
+
+// ───────── Foto des Tages ─────────
+
+/** Foto laden; dasselbe Bild nur einmal am Tag übertragen */
+async function loadPhoto(photo) {
+  const file = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto.jpg')
+  const idFile = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto.txt')
+  const have = fm.fileExists(file) && fm.fileExists(idFile)
+  if (have && (!photo || fm.readString(idFile) === photo.id)) return fm.readImage(file)
+  if (!photo) return null
+  try {
+    const req = new Request(photo.url)
+    req.timeoutInterval = 20
+    const img = await req.loadImage()
+    fm.writeImage(file, img)
+    fm.writeString(idFile, photo.id)
+    return img
+  } catch (e) {
+    return have ? fm.readImage(file) : null
+  }
+}
+
+async function photoWidget(w, data, stale) {
+  const size = widgetSize()
+  const { width: W, height: H } = size
+  const img = await loadPhoto(data.photo)
+  const ctx = canvas(size)
+  const p = pen(ctx)
+  p.rect(0, 0, W, H, '#141A18')
+  // Hochformat im breiten Widget: Bild links, Text rechts, sonst wären Köpfe abgeschnitten
+  const split = !small && !large && !!img && img.size.height > img.size.width
+  const box = split ? H * 0.86 : W
+  if (img) {
+    const k = Math.max(box / img.size.width, H / img.size.height)
+    const iw = img.size.width * k
+    const ih = img.size.height * k
+    // eher oben anschneiden als unten: Gesichter sind meist in der oberen Hälfte
+    ctx.drawImageInRect(img, new Rect((box - iw) / 2, (H - ih) * 0.35, iw, ih))
+    if (split) p.rect(box, 0, W - box, H, '#141A18')
+    else {
+      const from = Math.round(H * (large ? 0.6 : 0.3))
+      for (let y = from; y < H; y += 1) p.rect(0, y, W, 1, '#0A0F0D', 0.84 * Math.min(1, ((y - from) / (H - from)) * 1.45))
+    }
+  }
+  w.backgroundImage = ctx.getImage()
+
+  const df = new DateFormatter()
+  df.locale = 'de_DE'
+  df.dateFormat = small ? 'EEE d. MMM' : 'EEEE, d. MMMM'
+  const wx = data.weather
+  const next = nextUp(data)
+  const headline = (parent, dateFont) => {
+    const r = hstack(parent, 5)
+    text(r, df.string(now), dateFont, C.ink).minimumScaleFactor = 0.7
+    if (small || split) return
+    r.addSpacer()
+    if (stale) symbol(r, 'wifi.slash', 11, C.muted)
+    if (wx) {
+      symbol(r, weatherSymbol(wx.code, wx.isDay), 15, C.accent)
+      text(r, `${wx.temp}°`, F.title, C.ink)
+    }
+  }
+  const upcoming = (parent) => {
+    if (next.labelLive) liveRelative(parent, next.labelLive, F.small, C.accent)
+    else text(parent, next.label, F.small, C.accent)
+    if (next.live) liveRelative(parent, next.live, F.title, C.ink)
+    else text(parent, next.big, F.title, C.ink, split ? 2 : 1)
+  }
+
+  if (!img) {
+    w.setPadding(14, 16, 14, 16)
+    headline(w, F.title)
+    w.addSpacer()
+    text(w, small ? 'Noch kein Foto für Besuch erlaubt.' : 'Noch kein Foto da. Erlaube am Handy unter „Fotos“ mindestens ein Bild auch im Besuchsmodus.', F.small, C.muted, 4)
+    return
+  }
+  if (split) {
+    w.setPadding(14, box + 14, 14, 12)
+    const col = w.addStack()
+    col.layoutVertically()
+    col.size = new Size(W - box - 26, H - 28)
+    df.dateFormat = 'EEE d. MMM'
+    headline(col, Font.boldRoundedSystemFont(18))
+    if (wx) {
+      col.addSpacer(3)
+      const r = hstack(col, 5)
+      symbol(r, weatherSymbol(wx.code, wx.isDay), 14, C.accent)
+      text(r, `${wx.temp}° bis ${wx.max}°`, F.small, C.ink)
+    }
+    col.addSpacer()
+    upcoming(col)
+    return
+  }
+  w.setPadding(12, 14, 12, 14)
+  w.addSpacer()
+  headline(w, small ? F.small : Font.boldRoundedSystemFont(large ? 20 : 17))
+  w.addSpacer(small ? 1 : 3)
+  if (small) text(w, next.live ? next.label : next.big, F.title, C.ink)
+  else upcoming(w)
+}
+
+const PICTURES = { haus: houseWidget, bogen: arcWidget, foto: photoWidget }
+
 // ───────── Widget bauen ─────────
 
 async function build() {
@@ -446,6 +1058,15 @@ async function build() {
   // bei einem bevorstehenden Weg öfter aktualisieren (Verspätungen); der Countdown läuft ohnehin von selbst
   const soonTrip = focus.kind === 'trip' && minsUntil(at(focus.trip.leaveAt)) < 60
   w.refreshAfterDate = new Date(now.getTime() + (soonTrip ? 5 : 15) * 60 * 1000)
+
+  if (view) {
+    await PICTURES[view](w, data, res.stale)
+    // sobald sich im Bild etwas ändert (Timer fertig, jemand kommt an), sonst alle 15 Min
+    const soon = [...(data.timers || []).map((t) => t.endIso), ...((data.home && data.home.drives) || []).map((d) => d.etaIso)].map((x) => minsUntil(at(x)) + 0.5).filter((x) => x > 1)
+    const wait = Math.min(soonTrip || (data.home && data.home.drives.length) ? 5 : 15, ...soon)
+    w.refreshAfterDate = new Date(now.getTime() + wait * 60 * 1000)
+    return w
+  }
 
   if (small) {
     focusCard(w, data, focus)

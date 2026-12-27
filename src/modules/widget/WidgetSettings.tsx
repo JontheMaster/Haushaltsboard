@@ -9,6 +9,13 @@ import { supabase } from '../../lib/supabase'
 const SCRIPT_URL = 'https://jonthemaster.github.io/Haushaltsboard/widget/scriptable.js'
 const DATA_URL = 'https://cdfjglisfkhbkrklkxek.supabase.co/functions/v1/widget?t='
 
+/** Aussehen: Wort fürs Feld „Parameter“ in Scriptable; Bilder mit Beispieldaten */
+const LOOKS = [
+  { word: 'haus', title: 'Unser Haus', text: 'Fenster leuchten, wenn etwas läuft: Ast, Musik, Fernseher, Waschmaschine, Kochen. Dazu das Auto auf dem Heimweg.', size: 'am schönsten groß', w: 338, h: 354 },
+  { word: 'bogen', title: 'Tagesbogen', text: 'Dein Tag von 6 bis 24 Uhr mit Sonne oder Mond, Terminen und Essen als Punkten.', size: 'am schönsten mittel', w: 338, h: 158 },
+  { word: 'foto', title: 'Foto des Tages', text: 'Jeden Tag ein anderes Bild und dein nächster Termin. Nur Fotos, die auch im Besuchsmodus erlaubt sind.', size: 'mittel oder groß', w: 338, h: 158 },
+]
+
 function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24))
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -85,8 +92,8 @@ export function WidgetSettings({ onBack }: { onBack: () => void }) {
     <div className="flex flex-col gap-4">
       <PageHeader title="Handy-Widget" onBack={onBack} />
       <p className="text-body text-ink-muted">
-        Ein Widget für den Home-Bildschirm: Wetter, deine nächsten Termine, deine Todos für heute und das Essen. Nur zum Anschauen, Antippen öffnet
-        das Board. Das iPhone aktualisiert es etwa alle 15 bis 30 Minuten.
+        Dein Board auf dem Home-Bildschirm, in vier Varianten. Nur zum Anschauen, Antippen öffnet das Board. Das iPhone entscheidet selbst, wann es
+        aktualisiert, etwa alle 15 bis 30 Minuten.
       </p>
 
       {message && (
@@ -96,13 +103,32 @@ export function WidgetSettings({ onBack }: { onBack: () => void }) {
       )}
 
       <section className="hb-tile hb-tile-static gap-3 p-4">
+        <h3 className="font-display text-[18px] font-semibold text-ink">Aussehen wählen (iPhone)</h3>
+        <p className="text-label text-ink-muted">
+          Halte das Widget gedrückt → „Widget bearbeiten“ und schreib das Wort bei „Parameter“ hinein. Bleibt das Feld leer, siehst du die Übersicht
+          mit Terminen und Todos. Du kannst auch mehrere Widgets nebeneinander legen.
+        </p>
+        <ul className="hb-widget-looks">
+          {LOOKS.map((l) => (
+            <li key={l.word}>
+              <img src={`${import.meta.env.BASE_URL}widget/${l.word}.webp`} width={l.w} height={l.h} alt="" loading="lazy" />
+              <b>{l.title}</b>
+              <span>
+                {l.text} Parameter: <code>{l.word}</code>, {l.size}.
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="hb-tile hb-tile-static gap-3 p-4">
         <h3 className="font-display text-[18px] font-semibold text-ink">iPhone (Scriptable)</h3>
         <ol className="hb-widget-steps">
           <li>Tippe unten auf „Code kopieren“.</li>
           <li>Öffne Scriptable, tippe oben rechts auf Plus und füge den Code ein.</li>
           <li>Tippe oben auf den Namen und nenne das Skript „Haushaltsboard“. Mit dem Abspielen-Knopf siehst du eine Vorschau.</li>
           <li>Halte den Home-Bildschirm gedrückt, tippe auf Plus bzw. „Bearbeiten → Widget hinzufügen“, wähle Scriptable und eine Größe.</li>
-          <li>Halte das neue Widget gedrückt → „Widget bearbeiten“ → bei „Script“ Haushaltsboard wählen.</li>
+          <li>Halte das neue Widget gedrückt → „Widget bearbeiten“ → bei „Script“ Haushaltsboard wählen, bei „Parameter“ haus, bogen oder foto.</li>
         </ol>
         <Button variant="primary" disabled={!token} icon={<Icon icon={Copy} size={20} />} onClick={() => copy(code, 'Code')}>
           Code kopieren

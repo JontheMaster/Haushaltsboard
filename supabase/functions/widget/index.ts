@@ -1,16 +1,19 @@
 // Daten fürs Handy-Widget (Scriptable am iPhone, KWGT an Android).
 //   GET ?t=<geheimer Link aus widget_tokens> → kompakte Übersicht für diese Person (nur lesen),
 //   inkl. nächstem Weg aus dem Kalender (rechnet transit jede Minute vor, Tabelle transit_plans)
+//   &v=haus | bogen | foto → Daten für die gezeichneten Widgets (27.12.2026), jede Ansicht fragt nur ab, was sie braucht
 // Kein Login: das Widget kann sich nicht anmelden. Der Link ist pro Person und lässt sich in der App erneuern.
 import { addDays, berlinDay, eventsOnDay, loadEvents, type CalendarEvent } from '../_shared/calendar.ts'
 import { getItems } from '../_shared/bring.ts'
 import { adminClient, corsHeaders } from '../_shared/http.ts'
+import { api, loadAccounts } from '../_shared/spotify.ts'
+import { musicConfig } from '../_shared/spotifyConfig.ts'
 
 const db = adminClient()
 const WEATHER =
   'https://api.open-meteo.com/v1/forecast?latitude=49.45&longitude=11.08' +
   '&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability,is_day' +
-  '&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Europe%2FBerlin&forecast_days=2'
+  '&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&timezone=Europe%2FBerlin&forecast_days=2'
 
 const hhmm = (iso: string) =>
   new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso))
@@ -43,6 +46,9 @@ async function weather() {
       temp: Math.round(d.current.temperature_2m),
       code: d.current.weather_code,
       isDay: d.current.is_day === 1,
+      // Ortszeit „HH:MM“, für den Himmel in den gezeichneten Widgets
+      sunrise: String(d.daily.sunrise[0]).slice(11, 16),
+      sunset: String(d.daily.sunset[0]).slice(11, 16),
       max: Math.round(d.daily.temperature_2m_max[0]),
       min: Math.round(d.daily.temperature_2m_min[0]),
       tomorrow: { max: Math.round(d.daily.temperature_2m_max[1]), min: Math.round(d.daily.temperature_2m_min[1]), code: d.daily.weather_code[1] },
@@ -72,7 +78,11 @@ function upcoming(events: CalendarEvent[], name: string, today: string) {
     .map((e) => shape(e, today))
   const tomorrow = addDays(today, 1)
   const tomorrowList = eventsOnDay(mine, tomorrow).map((e) => shape(e, tomorrow))
-  return { today: todayList, tomorrow: tomorrowList }
+  // alle Termine mit Uhrzeit von heute, auch vergangene (Punkte auf dem Tagesbogen); „frei“ aus dem Schichtplan ist keiner
+  const arc = eventsOnDay(mine, today)
+    .filter((e) => !e.allDay && !e.shift?.free)
+    .map((e) => ({ time: hhmm(e.start), startIso: e.start, endIso: e.end, color: e.color ?? 'blue' }))
+  return { today: todayList, tomorrow: tomorrowList, arc }
 }
 
 type Leg = { walk: boolean; line: string; product: string; from: string; dep: string; delay: number | null; minutes?: number }
@@ -111,9 +121,89 @@ function tripOf(row: { plan: PlanRow | null; updated_at: string } | null) {
   }
 }
 
+// ───────── Unser Haus: was läuft gerade? ─────────
+
+const HOUR = 3600_000
+
+/** Läuft Musik auf einem der Lautsprecher zuhause? (Kopfhörer unterwegs zählen nicht) Eine Minute gemerkt. */
+let music: { at: number; value: { title: string; speaker: string } | null } | null = null
+async function musicAtHome(config: unknown) {
+  if (music && Date.now() - music.at < 60_000) return music.value
+  const speakers = musicConfig(config).speakers
+  let value: { title: string; speaker: string } | null = null
+  if (speakers.length) {
+    const found = await Promise.all(
+      (await loadAccounts(db)).map(async (a) => {
+        const r = await api(db, a, '/me/player').catch(() => null)
+        if (!r || r.status !== 200) return null
+        const d = await r.json().catch(() => null)
+        const speaker = d?.is_playing ? speakers.find((x) => x.name === d.device?.name) : null
+        return speaker ? { title: String(d.item?.name ?? 'Musik'), speaker: speaker.label } : null
+      }),
+    )
+    value = found.find(Boolean) ?? null
+  }
+  music = { at: Date.now(), value }
+  return value
+}
+
+async function home(today: string) {
+  const now = Date.now()
+  const nowIso = new Date(now).toISOString()
+  const [{ data: mods }, { data: tv }, { data: film }, { data: drives }, { data: meals }] = await Promise.all([
+    db.from('modules').select('id, enabled, config').in('id', ['ast', 'spotify', 'fernseher', 'filme', 'essensplan', 'nfc']),
+    db.from('tv_state').select('playstation, playstation_since, screen, updated_at').eq('id', 1).maybeSingle(),
+    db.from('movie_watched').select('started_at, ends_at, movies(title)').gt('ends_at', nowIso).lte('started_at', nowIso).order('started_at', { ascending: false }).limit(1),
+    db.from('drives').select('progress, eta, checked_at, delay_s, members(name, color)').is('arrived_at', null).is('cancelled_at', null).gt('started_at', new Date(now - 3 * HOUR).toISOString()),
+    db.from('meals').select('title, start_time, duration_min').eq('day', today).is('dismissed_at', null).not('start_time', 'is', null),
+  ])
+  const mod = (id: string) => (mods ?? []).find((m) => m.id === id && m.enabled)
+
+  // dieselben Grenzen wie am Board: Ast 4 Std, PlayStation 8 Std
+  const ast = mod('ast')?.config as { on?: boolean; at?: string | null } | undefined
+  const astOn = !!ast?.on && (!ast.at || now - Date.parse(ast.at) < 4 * HOUR)
+  const psOn = !!mod('fernseher') && tv?.playstation === 'on' && !!tv.playstation_since && now - Date.parse(tv.playstation_since) < 8 * HOUR
+  const movie = mod('filme') ? ((film?.[0]?.movies as unknown as { title?: string } | null)?.title ?? null) : null
+  // „an“ gilt nur, solange die Meldung frisch ist (der Fernseher meldet sich beim Ausschalten nicht immer ab)
+  const screenOn = !!mod('fernseher') && tv?.screen === 'on' && now - Date.parse(tv.updated_at) < 3 * HOUR
+
+  const nowMin = toMin(hhmm(nowIso))
+  const cooking = mod('essensplan')
+    ? (meals ?? []).find((m) => nowMin >= toMin(m.start_time!) && nowMin < toMin(m.start_time!) + (m.duration_min ?? 45))
+    : null
+  const spotify = mod('spotify')
+  const playing = spotify
+    ? await Promise.race([musicAtHome(spotify.config), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).catch(() => null)
+    : null
+
+  return {
+    ast: astOn,
+    music: playing,
+    tv: psOn ? { kind: 'playstation', title: 'PlayStation' } : movie ? { kind: 'film', title: movie } : screenOn ? { kind: 'tv', title: 'Fernseher' } : null,
+    cooking: cooking ? { title: cooking.title } : null,
+    drives: mod('nfc')
+      ? (drives ?? []).map((d) => {
+          const who = d.members as unknown as { name: string; color: string } | null
+          return { name: who?.name ?? '', color: who?.color ?? '', progress: d.progress, checkedAt: d.checked_at, etaIso: d.eta, eta: hhmm(d.eta), delayMin: Math.round((d.delay_s ?? 0) / 60) }
+        })
+      : [],
+  }
+}
+
+/** Foto des Tages. Nur Bilder, die auch Besuch sehen darf: Der Home-Bildschirm ist für andere sichtbar. */
+async function photoOfDay(today: string) {
+  const { data } = await db.from('photos').select('id, path, width, height').eq('active', true).eq('show_in_visit', true).order('taken_at', { ascending: false })
+  if (!data?.length) return null
+  const p = data[Math.floor(Date.parse(`${today}T12:00:00Z`) / 86_400_000) % data.length]
+  const { data: link } = await db.storage.from('photos').createSignedUrl(p.path, 3600)
+  return link ? { id: p.id, url: link.signedUrl, portrait: (p.height ?? 0) > (p.width ?? 0) } : null
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
-  const token = new URL(req.url).searchParams.get('t') ?? ''
+  const query = new URL(req.url).searchParams
+  const token = query.get('t') ?? ''
+  const view = query.get('v') ?? ''
   if (!/^[0-9a-f]{48}$/.test(token)) return reply(req, { error: 'Link ungültig' }, 401)
 
   try {
@@ -124,16 +214,18 @@ Deno.serve(async (req) => {
 
     const today = berlinDay(new Date())
     // alles weglassen, was die Person nicht betrifft: eigene oder offene Aufgaben, die heute oder früher fällig sind
-    const [wx, cal, { data: todos }, { data: chores }, { data: meals }, { data: planRow }, { data: timers }, shopping] = await Promise.all([
+    const [wx, cal, { data: todos }, { data: chores }, { data: meals }, { data: planRow }, { data: timers }, shopping, house, photo] = await Promise.all([
       weather(),
-      loadEvents({ all: true }).catch(() => null),
+      view === 'haus' ? null : loadEvents({ all: true }).catch(() => null),
       db.from('todos').select('title, assignee, due_date, moved_since').is('done_at', null).lte('due_date', today).or(`assignee.eq.${me.id},assignee.is.null`).order('due_date'),
       db.from('chore_tasks').select('assignee, due_date, chore_rules(title, active)').is('done_at', null).lte('due_date', today).or(`assignee.eq.${me.id},assignee.is.null`).order('due_date'),
       db.from('meals').select('title, start_time, day').eq('day', today).order('start_time', { nullsFirst: false }),
       db.from('transit_plans').select('plan, updated_at').eq('member_id', me.id).maybeSingle(),
       // laufende Timer (z. B. Waschmaschine) und die Einkaufsliste: füllen das Widget, wenn wenig ansteht
       db.from('timers').select('label, started_at, ends_at').is('finished_at', null).is('cancelled_at', null).gt('ends_at', new Date().toISOString()).order('ends_at'),
-      Promise.race([getItems(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).catch(() => null),
+      view ? null : Promise.race([getItems(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).catch(() => null),
+      view === 'haus' ? home(today).catch((e) => (console.error('haus', e), null)) : null,
+      view === 'foto' ? photoOfDay(today).catch(() => null) : null,
     ])
 
     const choreItems = (chores ?? [])
@@ -160,12 +252,16 @@ Deno.serve(async (req) => {
       trip: tripOf(planRow as { plan: PlanRow | null; updated_at: string } | null),
       timers: (timers ?? []).map((t) => ({ label: t.label, startIso: t.started_at, endIso: t.ends_at, end: hhmm(t.ends_at) })),
       shopping: shopping ? { count: shopping.items.length, items: shopping.items.slice(0, 4).map((i) => i.name) } : null,
+      ...(view === 'haus' ? { home: house } : {}),
+      ...(view === 'foto' ? { photo } : {}),
     })
   } catch (e) {
     console.error(e)
     return reply(req, { error: 'Gerade nicht erreichbar' }, 500)
   }
 })
+
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
 /** „HH:MM“ plus Minuten (für „Essen noch dran?“), ohne Tageswechsel */
 function addMinutes(t: string, min: number): string {

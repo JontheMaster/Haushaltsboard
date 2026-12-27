@@ -651,6 +651,37 @@
   font-size: 15px;
   color: var(--ink);
 }
+.hb-widget-looks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.hb-widget-looks li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.hb-widget-looks img {
+  width: 100%;
+  max-width: 338px;
+  height: auto;
+  margin-bottom: var(--space-1);
+}
+.hb-widget-looks b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.hb-widget-looks span {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.hb-widget-looks code {
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
 .hb-widget-code {
   max-height: 160px;
   overflow: auto;
