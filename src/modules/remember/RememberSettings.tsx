@@ -9,7 +9,7 @@ import { Toggle } from '../../components/Toggle'
 import { useMembers } from '../../lib/members'
 import { currentSubscription, enablePush, isInstalled, isIOS, pushSupported } from '../../lib/push'
 import { useToday } from '../../lib/time'
-import { iconOf } from '../nfc/nfcStore'
+import { iconOf, setBringStart, useNfcActions } from '../nfc/nfcStore'
 import { setModuleConfig, useModuleConfig } from '../useModules'
 import { FreshList } from './FreshList'
 import { lastText, RHYTHMS, rhythmLabel } from './logic'
@@ -54,10 +54,10 @@ export function RememberSettings({ onBack }: { onBack: () => void }) {
       <section className="hb-tile hb-tile-static gap-3 p-4">
         <h3 className="font-display text-[18px] font-semibold text-ink">Noch da</h3>
         <FreshList />
-        <p className="text-label text-ink-muted">
-          Einträge kommen über NFC-Sticker: Alle Funktionen → NFC-Tags → neuer Tag → „Ist da oder offen“. Dort stellst du ein, wie lange es hält.
-        </p>
+        <p className="text-label text-ink-muted">Einträge starten beim Abhaken in Bring! oder über einen NFC-Sticker.</p>
       </section>
+
+      <BringStart />
 
       <section className="hb-tile hb-tile-static gap-3 p-4">
         <h3 className="font-display text-[18px] font-semibold text-ink">Mal wieder</h3>
@@ -80,7 +80,9 @@ export function RememberSettings({ onBack }: { onBack: () => void }) {
             ))}
           </ul>
         ) : (
-          <p className="text-body text-ink-muted">Etwas, das du gern öfter machen würdest, z. B. Smoothie. Ist es wieder dran, steht es im Morgen-Briefing und oben auf dem Board.</p>
+          <p className="text-body text-ink-muted">
+            Etwas, das du gern öfter machen würdest, z. B. Smoothie. Ist es wieder dran, steht es im Morgen-Briefing und oben auf dem Board.
+          </p>
         )}
         <Button icon={<Icon icon={Plus} size={20} />} onClick={() => setEdit('new')}>
           Eintrag anlegen
@@ -98,6 +100,34 @@ export function RememberSettings({ onBack }: { onBack: () => void }) {
 
       {edit && <HabitSheet habit={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     </div>
+  )
+}
+
+/** Lebensmittel, deren Haltbarkeit beim Abhaken in Bring! losläuft (Tags „Ist da oder offen“, ein Sticker ist nicht nötig) */
+function BringStart() {
+  const { actions, reload } = useNfcActions()
+  const [failed, setFailed] = useState(false)
+  const foods = (actions ?? []).filter((a) => a.type === 'fresh' && a.enabled && a.params?.state !== 'offen')
+  return (
+    <section className="hb-tile hb-tile-static gap-3 p-4">
+      <h3 className="font-display text-[18px] font-semibold text-ink">Beim Einkaufen starten</h3>
+      <p className="text-body text-ink-muted">Hakt ihr es in Bring! ab, laufen die Tage von selbst los.</p>
+      {foods.map((a) => (
+        <Toggle
+          key={a.id}
+          label={`${String(a.params?.title || a.label)}, hält ${Number(a.params?.days) || 0} Tage`}
+          checked={a.params?.bring === true}
+          onChange={async (on) => {
+            setFailed(!(await setBringStart(a, on)))
+            reload()
+          }}
+        />
+      ))}
+      {failed && <p className="text-label text-urgent">Hat nicht geklappt, bitte nochmal versuchen.</p>}
+      <p className="text-label text-ink-muted">
+        Mehr Lebensmittel und die Tage: Alle Funktionen → NFC-Tags → „Ist da oder offen“, „Wenn wir es kaufen“. Einen Sticker brauchst du dafür nicht.
+      </p>
+    </section>
   )
 }
 

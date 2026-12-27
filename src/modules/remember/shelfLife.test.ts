@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shelfLife, suggestWarnDays } from './shelfLife'
+import { sameFood, shelfLife, suggestWarnDays } from './shelfLife'
 
 describe('Richtwert für die Haltbarkeit', () => {
   it.each([
@@ -32,5 +32,33 @@ describe('Richtwert für die Haltbarkeit', () => {
   })
   it('Bescheid geben passt zur Dauer', () => {
     expect([1, 5, 21].map(suggestWarnDays)).toEqual([0, 1, 3])
+  })
+})
+
+describe('Artikel aus Bring! wiedererkennen', () => {
+  it.each([
+    ['Äpfel', 'Apfel'],
+    ['Bio Äpfel', 'Apfel'],
+    ['Bioäpfel', 'Apfel'],
+    ['Bananen', 'Banane'],
+    ['Banane', 'Bananen'],
+    ['Grapefruits', 'Grapefruit'],
+    ['Rote Paprika', 'Paprika'],
+    ['Tomate', 'Tomaten'],
+  ])('%s = %s', (name, food) => expect(sameFood({ name, specification: '' }, food)).toBe(true))
+  it.each([
+    ['Apfelsaft', 'Apfel'],
+    ['Apfelmus', 'Apfel'],
+    ['Granatapfel', 'Apfel'],
+    ['Joghurt mit Banane', 'Banane'],
+    ['Bananen Milch', 'Banane'],
+    ['Getrocknete Äpfel', 'Apfel'],
+    ['Zitronen', 'Grapefruit'],
+    ['Paprika', 'Rote Paprika'],
+    ['Bananen', ''],
+  ])('%s ≠ %s', (name, food) => expect(sameFood({ name, specification: '' }, food)).toBe(false))
+  it('Zusatz „2 Stück“ zählt, tiefgekühlt nicht', () => {
+    expect(sameFood({ name: 'Bananen', specification: '2 Stück' }, 'Banane')).toBe(true)
+    expect(sameFood({ name: 'Bananen', specification: 'tiefgekühlt' }, 'Banane')).toBe(false)
   })
 })

@@ -84,7 +84,9 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
         if (!p('title').trim()) return 'Gib an, worum es geht, z. B. Apfelmus.'
         if (days < 1 || days > 365) return 'Gib an, wie viele Tage es hält (1 bis 365).'
         if (warn < 0 || warn > days) return 'Bescheid geben geht frühestens an dem Tag, an dem du tippst.'
-        return { title: p('title').trim().slice(0, 60), state: params.state === 'offen' ? 'offen' : 'da', days, warn_days: warn }
+        const food = { title: p('title').trim().slice(0, 60), days, warn_days: warn }
+        // beim Abhaken in Bring! von selbst starten geht nur für „Wenn wir es kaufen“
+        return freshState === 'offen' ? { ...food, state: 'offen' } : { ...food, state: 'da', bring: params.bring === true }
       }
       default:
         return {}
@@ -109,9 +111,7 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
       private: isPrivate,
       owner: isPrivate ? me.id : null,
     }
-    const { error: err } = isNew
-      ? await supabase.from('nfc_actions').insert(row)
-      : await supabase.from('nfc_actions').update(row).eq('id', action.id!)
+    const { error: err } = isNew ? await supabase.from('nfc_actions').insert(row) : await supabase.from('nfc_actions').update(row).eq('id', action.id!)
     setBusy(false)
     if (err) return setError(err.code === '23505' ? 'Diese Kennung gibt es schon. Nimm eine andere.' : 'Speichern hat nicht geklappt.')
     onClose()
@@ -173,7 +173,12 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
         </fieldset>
 
         <div className="flex flex-col gap-2">
-          <Choice<NfcType> label="Was passiert" options={TYPES.map((t) => ({ value: t.value, label: t.label }))} isSelected={(v) => v === type} onSelect={setType} />
+          <Choice<NfcType>
+            label="Was passiert"
+            options={TYPES.map((t) => ({ value: t.value, label: t.label }))}
+            isSelected={(v) => v === type}
+            onSelect={setType}
+          />
           <span className="text-label text-ink-muted">{TYPES.find((t) => t.value === type)?.hint}</span>
         </div>
 
@@ -354,6 +359,9 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
               />
               <span className="text-label text-ink-muted">Ab diesem Tag steht es groß an der Wand, um 9 Uhr kommt die Mitteilung.</span>
             </label>
+            {freshState === 'da' && (
+              <Toggle label="Beim Abhaken in Bring! von selbst starten" checked={params.bring === true} onChange={(on) => set('bring', on)} />
+            )}
           </>
         )}
 
@@ -369,7 +377,15 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
         <Toggle label="Privat (nur ich sehe und benutze den Tag)" checked={isPrivate} onChange={setPrivate} />
         <label className="flex flex-col gap-2">
           <span className="text-label text-ink">Punkte (für eine spätere Statistik)</span>
-          <input type="number" inputMode="numeric" min={0} max={100} value={points} onChange={(e) => setPoints(Number(e.target.value) || 0)} className={INPUT} />
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={100}
+            value={points}
+            onChange={(e) => setPoints(Number(e.target.value) || 0)}
+            className={INPUT}
+          />
         </label>
 
         {error && (
@@ -398,8 +414,8 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
             <li>„Sofort ausführen“ wählen, „Bei Ausführung benachrichtigen“ aus → Weiter → Neuer leerer Kurzbefehl.</li>
             {action.type === 'drive_home' && (
               <li>
-                Zuerst Aktion „Aktuellen Standort abrufen“. Beim Anfragetext unten kommen zwei Felder dazu: <b>lat</b> = Standort → Breitengrad und{' '}
-                <b>lon</b> = Standort → Längengrad (im Feld auf die Variable „Aktueller Standort“ tippen und die Eigenschaft wählen).
+                Zuerst Aktion „Aktuellen Standort abrufen“. Beim Anfragetext unten kommen zwei Felder dazu: <b>lat</b> = Standort → Breitengrad und <b>lon</b> =
+                Standort → Längengrad (im Feld auf die Variable „Aktueller Standort“ tippen und die Eigenschaft wählen).
               </li>
             )}
             <li>
@@ -409,10 +425,19 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
             <li>Optional: „Wörterbuchwert abrufen“ mit Schlüssel message, dann „Mitteilung anzeigen“ mit dem Wörterbuchwert.</li>
           </ol>
           <CopyRow label="URL" value={NFC_URL} onCopy={onCopy} />
-          <CopyRow label="Header Authorization" value="Bearer <dein Token>" note="Der Token, den du beim Erzeugen kopiert hast. Hast du ihn nicht mehr, erzeuge oben einen neuen." />
+          <CopyRow
+            label="Header Authorization"
+            value="Bearer <dein Token>"
+            note="Der Token, den du beim Erzeugen kopiert hast. Hast du ihn nicht mehr, erzeuge oben einen neuen."
+          />
           <CopyRow label="Kennung (Feld action)" value={action.slug} onCopy={onCopy} />
           <CopyRow label="Anfragetext" value={body} onCopy={onCopy} />
-          <CopyRow label="Ohne Kurzbefehl: Link für den Sticker" value={`${APP_URL}?tap=${action.slug}`} onCopy={onCopy} note="Öffnet das Board und löst den Tag aus (du musst angemeldet sein)." />
+          <CopyRow
+            label="Ohne Kurzbefehl: Link für den Sticker"
+            value={`${APP_URL}?tap=${action.slug}`}
+            onCopy={onCopy}
+            note="Öffnet das Board und löst den Tag aus (du musst angemeldet sein)."
+          />
           <Button type="button" icon={<Icon icon={Play} size={18} />} onClick={tryNow}>
             Jetzt auslösen
           </Button>

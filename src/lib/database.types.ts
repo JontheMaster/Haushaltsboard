@@ -834,9 +834,10 @@ export type Database = {
           gone_at: string | null
           started_by: string | null
           action_id: string | null
+          source: string
           created_at: string
         }
-        // anlegen kann nur die Edge Function `nfc`
+        // anlegen können nur die Edge Functions `nfc` und `bring`
         Insert: never
         Update: { gone_at?: string | null }
         Relationships: []

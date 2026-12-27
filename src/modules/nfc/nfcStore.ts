@@ -33,6 +33,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import type { Json } from '../../lib/database.types'
 import { supabase } from '../../lib/supabase'
 
 // NFC-Tags: Daten, Bausteine und kleine Helfer für die Einstellungsseite (Edge Function `nfc`)
@@ -183,7 +184,7 @@ export function describe(a: Pick<NfcAction, 'type' | 'params'>, ruleTitle?: (id:
       return `Mitteilung${p.to === 'both' ? ' an beide' : ''}: ${s('text') || '–'}`
     case 'fresh': {
       const d = Number(p.days) || 0
-      return `${s('title') || '–'} ist ${p.state === 'offen' ? 'offen' : 'da'}, hält ${d} ${d === 1 ? 'Tag' : 'Tage'}`
+      return `${s('title') || '–'} ist ${p.state === 'offen' ? 'offen' : 'da'}, hält ${d} ${d === 1 ? 'Tag' : 'Tage'}${p.bring === true ? ', startet mit Bring!' : ''}`
     }
     case 'timer': {
       const min = Number(p.minutes) || 0
@@ -215,6 +216,15 @@ export function useNfcActions() {
     }
   }, [load])
   return { actions, reload: load }
+}
+
+/** „Ist da oder offen“: beim Abhaken in Bring! von selbst starten (Nicht vergessen) */
+export async function setBringStart(a: NfcAction, on: boolean): Promise<boolean> {
+  const { error } = await supabase
+    .from('nfc_actions')
+    .update({ params: { ...a.params, bring: on } as Json })
+    .eq('id', a.id)
+  return !error
 }
 
 /** Letzte Tipps (private nur die eigenen), live */
