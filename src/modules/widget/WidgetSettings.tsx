@@ -11,9 +11,30 @@ const DATA_URL = 'https://cdfjglisfkhbkrklkxek.supabase.co/functions/v1/widget?t
 
 /** Aussehen: Wort fürs Feld „Parameter“ in Scriptable; Bilder mit Beispieldaten */
 const LOOKS = [
-  { word: 'haus', title: 'Unser Haus', text: 'Fenster leuchten, wenn etwas läuft: Ast, Musik, Fernseher, Waschmaschine, Kochen. Dazu das Auto auf dem Heimweg.', size: 'am schönsten groß', w: 338, h: 354 },
-  { word: 'bogen', title: 'Tagesbogen', text: 'Dein Tag von 6 bis 24 Uhr mit Sonne oder Mond, Terminen und Essen als Punkten.', size: 'am schönsten mittel', w: 338, h: 158 },
-  { word: 'foto', title: 'Foto des Tages', text: 'Jeden Tag ein anderes Bild und dein nächster Termin. Nur Fotos, die auch im Besuchsmodus erlaubt sind.', size: 'mittel oder groß', w: 338, h: 158 },
+  {
+    word: 'haus',
+    title: 'Unser Haus',
+    text: 'Fenster leuchten, wenn etwas läuft: Ast, Musik, Fernseher, Waschmaschine, Kochen. Dazu das Auto auf dem Heimweg und laufende Spiele.',
+    size: 'am schönsten groß',
+    w: 338,
+    h: 354,
+  },
+  {
+    word: 'bogen',
+    title: 'Tagesbogen',
+    text: 'Dein Tag von 6 bis 24 Uhr mit Sonne oder Mond, Terminen, Essen und Spielen als Punkten.',
+    size: 'am schönsten mittel',
+    w: 338,
+    h: 158,
+  },
+  {
+    word: 'foto',
+    title: 'Foto des Tages',
+    text: 'Jeden Tag ein anderes Bild und dein nächster Termin. Nur Fotos, die auch im Besuchsmodus erlaubt sind.',
+    size: 'mittel oder groß',
+    w: 338,
+    h: 158,
+  },
 ]
 
 function newToken(): string {
@@ -105,8 +126,8 @@ export function WidgetSettings({ onBack }: { onBack: () => void }) {
       <section className="hb-tile hb-tile-static gap-3 p-4">
         <h3 className="font-display text-[18px] font-semibold text-ink">Aussehen wählen (iPhone)</h3>
         <p className="text-label text-ink-muted">
-          Halte das Widget gedrückt → „Widget bearbeiten“ und schreib das Wort bei „Parameter“ hinein. Bleibt das Feld leer, siehst du die Übersicht
-          mit Terminen und Todos. Du kannst auch mehrere Widgets nebeneinander legen.
+          Halte das Widget gedrückt → „Widget bearbeiten“ und schreib das Wort bei „Parameter“ hinein. Bleibt das Feld leer, siehst du die Übersicht mit
+          Terminen, Todos und den Spielen von heute. Du kannst auch mehrere Widgets nebeneinander legen.
         </p>
         <ul className="hb-widget-looks">
           {LOOKS.map((l) => (
@@ -154,10 +175,15 @@ export function WidgetSettings({ onBack }: { onBack: () => void }) {
       <section className="hb-tile hb-tile-static gap-3 p-4">
         <h3 className="font-display text-[18px] font-semibold text-ink">Dein Link</h3>
         <p className="text-label text-ink-muted">
-          Der Code enthält einen geheimen Link nur für dich ({me.name}), mit dem man deine Termine und Todos lesen kann. Gib ihn nicht weiter. Wenn
-          ein Handy weg ist, erneuere ihn, dann ist der alte wertlos.
+          Der Code enthält einen geheimen Link nur für dich ({me.name}), mit dem man deine Termine und Todos lesen kann. Gib ihn nicht weiter. Wenn ein Handy
+          weg ist, erneuere ihn, dann ist der alte wertlos.
         </p>
-        <Button variant="ghost" disabled={!token} icon={<Icon icon={Copy} size={18} />} onClick={() => token && copy(DATA_URL + token, 'Daten-Link (für Android)')}>
+        <Button
+          variant="ghost"
+          disabled={!token}
+          icon={<Icon icon={Copy} size={18} />}
+          onClick={() => token && copy(DATA_URL + token, 'Daten-Link (für Android)')}
+        >
           Daten-Link kopieren (Android)
         </Button>
         <Button variant="ghost" disabled={!token} icon={<Icon icon={RefreshCw} size={18} />} onClick={renew}>

@@ -1,8 +1,9 @@
-import { FOLLOW_KEYS, type FollowKey, type Goal, type SportGame, type SportTeam } from '../../../supabase/functions/_shared/sport.ts'
+import { FOLLOW_KEYS, teamName, type FollowKey, type Goal, type SportGame, type SportTeam } from '../../../supabase/functions/_shared/sport.ts'
 import { addDays, berlinDay, dayLabel } from '../../lib/time'
 
 // Sport (27.12.2026): welche Spiele wann dastehen und in welcher Reihenfolge. Reine Rechnung (logic.test.ts).
 
+export { teamName }
 export type { FollowKey, Goal, SportTeam }
 export type Game = SportGame & {
   broadcasts: string[]
@@ -91,28 +92,6 @@ export function shortDay(iso: string, now: Date): string {
   return day < addDays(today, 7) && day > addDays(today, -7) ? dayLabel(day) : `${dayLabel(day)}${Number(day.slice(5, 7))}.`
 }
 
-/** ProA: die Vereinsnamen mit Sponsor sind für die Kachel zu lang, dort steht die Stadt */
-const PROA_CITY: Record<string, string> = {
-  '421': 'Gießen',
-  '425': 'Bayreuth',
-  '432': 'Tübingen',
-  '435': 'Artland',
-  '436': 'Bochum',
-  '439': 'Bremerhaven',
-  '444': 'Essen',
-  '446': 'Crailsheim',
-  '447': 'Nürnberg',
-  '475': 'Paderborn',
-  '477': 'Göttingen',
-  '488': 'Heidelberg',
-  '527': 'Kirchheim',
-  '537': 'Ulm',
-  '556': 'Köln',
-  '557': 'Karlsruhe',
-  '569': 'Koblenz',
-  '570': 'Börde',
-}
-export const teamName = (g: Pick<Game, 'source'>, t: SportTeam) => (g.source === 'proa' ? (PROA_CITY[t.id] ?? t.name) : t.name)
 export const gameTitle = (g: Game) => `${teamName(g, g.home)} – ${teamName(g, g.away)}`
 
 /** wer gewonnen hat (nach Elfmeterschießen zählt das), sonst null */

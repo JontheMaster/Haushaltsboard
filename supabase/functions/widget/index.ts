@@ -3,11 +3,12 @@
 //   inkl. nächstem Weg aus dem Kalender (rechnet transit jede Minute vor, Tabelle transit_plans)
 //   &v=haus | bogen | foto → Daten für die gezeichneten Widgets (27.12.2026), jede Ansicht fragt nur ab, was sie braucht
 // Kein Login: das Widget kann sich nicht anmelden. Der Link ist pro Person und lässt sich in der App erneuern.
-import { addDays, berlinDay, eventsOnDay, loadEvents, type CalendarEvent } from '../_shared/calendar.ts'
+import { addDays, berlinDay, berlinMidnight, eventsOnDay, loadEvents, type CalendarEvent } from '../_shared/calendar.ts'
 import { getItems } from '../_shared/bring.ts'
 import { adminClient, corsHeaders } from '../_shared/http.ts'
 import { api, loadAccounts } from '../_shared/spotify.ts'
 import { musicConfig } from '../_shared/spotifyConfig.ts'
+import { widgetGames } from '../_shared/widgetSport.ts'
 
 const db = adminClient()
 const WEATHER =
@@ -66,6 +67,8 @@ function upcoming(events: CalendarEvent[], name: string, today: string) {
     day,
     title: e.title,
     allDay: e.allDay,
+    // Ferien und Urlaub: sollen keinen Termin verdrängen
+    leave: !!e.leave,
     time: e.allDay ? null : hhmm(e.start),
     end: e.allDay ? null : hhmm(e.end),
     // für den live mitlaufenden Countdown im Widget
@@ -199,6 +202,27 @@ async function photoOfDay(today: string) {
   return link ? { id: p.id, url: link.signedUrl, portrait: (p.height ?? 0) > (p.width ?? 0) } : null
 }
 
+/** Spiele von heute (Teams, denen ihr folgt) und Dart, nur wenn die Module an sind */
+async function sportToday(today: string) {
+  const { data: mods } = await db.from('modules').select('id, config').in('id', ['sport', 'dart']).eq('enabled', true)
+  const sport = (mods ?? []).find((m) => m.id === 'sport')
+  if (!sport) return []
+  const follow = (sport.config as { follow?: string[] } | null)?.follow ?? []
+  const [{ data: games }, { data: darts }] = await Promise.all([
+    db
+      .from('sport_games')
+      .select('source, sport, comp, home, away, home_score, away_score, status, start_at, time_known, follows')
+      // ab 5 Std vor Mitternacht: ein Abendspiel kann über Mitternacht laufen
+      .gte('start_at', new Date(berlinMidnight(today) - 5 * HOUR).toISOString())
+      .lt('start_at', new Date(berlinMidnight(addDays(today, 1))).toISOString()),
+    mods!.some((m) => m.id === 'dart')
+      ? db.from('darts_days').select('id, day, title, venue, description, sessions').gte('day', addDays(today, -1)).lte('day', today)
+      : { data: [] },
+  ])
+  // deno-lint-ignore no-explicit-any
+  return widgetGames((games ?? []) as any, follow, (darts ?? []) as any, new Date())
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders(req) })
   const query = new URL(req.url).searchParams
@@ -214,7 +238,7 @@ Deno.serve(async (req) => {
 
     const today = berlinDay(new Date())
     // alles weglassen, was die Person nicht betrifft: eigene oder offene Aufgaben, die heute oder früher fällig sind
-    const [wx, cal, { data: todos }, { data: chores }, { data: meals }, { data: planRow }, { data: timers }, shopping, house, photo] = await Promise.all([
+    const [wx, cal, { data: todos }, { data: chores }, { data: meals }, { data: planRow }, { data: timers }, shopping, house, photo, sport] = await Promise.all([
       weather(),
       view === 'haus' ? null : loadEvents({ all: true }).catch(() => null),
       db.from('todos').select('title, assignee, due_date, moved_since').is('done_at', null).lte('due_date', today).or(`assignee.eq.${me.id},assignee.is.null`).order('due_date'),
@@ -226,6 +250,7 @@ Deno.serve(async (req) => {
       view ? null : Promise.race([getItems(), new Promise<null>((r) => setTimeout(() => r(null), 4000))]).catch(() => null),
       view === 'haus' ? home(today).catch((e) => (console.error('haus', e), null)) : null,
       view === 'foto' ? photoOfDay(today).catch(() => null) : null,
+      sportToday(today).catch((e) => (console.error('sport', e), [])),
     ])
 
     const choreItems = (chores ?? [])
@@ -252,6 +277,7 @@ Deno.serve(async (req) => {
       trip: tripOf(planRow as { plan: PlanRow | null; updated_at: string } | null),
       timers: (timers ?? []).map((t) => ({ label: t.label, startIso: t.started_at, endIso: t.ends_at, end: hhmm(t.ends_at) })),
       shopping: shopping ? { count: shopping.items.length, items: shopping.items.slice(0, 4).map((i) => i.name) } : null,
+      sport,
       ...(view === 'haus' ? { home: house } : {}),
       ...(view === 'foto' ? { photo } : {}),
     })

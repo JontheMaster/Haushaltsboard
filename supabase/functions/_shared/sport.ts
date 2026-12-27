@@ -1,11 +1,10 @@
-// Sport (27.12.2026): Spiele aus den Quellen in eine gemeinsame Form bringen. Reine Rechnung ohne Imports,
+// Sport (27.12.2026): Spiele aus den Quellen in eine gemeinsame Form bringen. Reine Rechnung (nur sportNames.ts),
 // genutzt von der Function `sport` und von den Tests im Browser-Teil.
 //   Fußball: ESPN (inoffiziell, live) · ProA: 2basketballbundesliga.de (live) · Basketball-Länderspiele: fiba.basketball
 //   Sender (Fußball): fussballgucken.info
 
-/** Wem man folgen kann; Reihenfolge = Vorrang, wenn mehrere Spiele zugleich laufen */
-export const FOLLOW_KEYS = ['fb-de', 'fb-bayern', 'bb-de', 'bb-nuernberg', 'bb-bayreuth', 'fb-cl-de', 'turnier'] as const
-export type FollowKey = (typeof FOLLOW_KEYS)[number]
+export * from './sportNames.ts'
+import type { FollowKey } from './sportNames.ts'
 
 export type SportTeam = { id: string; name: string; logo: string | null; flag: string | null }
 export type Goal = { side: 'home' | 'away'; player: string; minute: string; own?: boolean; pen?: boolean }

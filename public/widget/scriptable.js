@@ -81,7 +81,28 @@ const minsUntil = (d) => (d ? (d.getTime() - now.getTime()) / 60000 : Infinity)
 // Termine nach der aktuellen Uhrzeit beurteilen (die Daten können bis zu 30 Min alt sein)
 const isOver = (e) => !e.allDay && minsUntil(at(e.endIso)) <= 0
 const isRunning = (e) => !e.allDay && minsUntil(at(e.startIso)) <= 0 && !isOver(e)
+/** Morgen: erster Termin mit Uhrzeit, sonst ein ganztägiger (Ferien und Urlaub zuletzt) */
+const firstTomorrow = (data) => {
+  const list = (data.events && data.events.tomorrow) || []
+  return list.find((e) => !e.allDay) || list.find((e) => !e.leave) || list[0]
+}
 const todayLeft = (data) => ((data.events && data.events.today) || []).filter((e) => !isOver(e))
+
+// Spiele von heute: laufende, kommende und Ergebnisse (Reihenfolge kommt vom Server). Alte Daten (offline) zählen nicht als live.
+const fresh = (data) => !!data.updated && now.getTime() - Date.parse(data.updated) < 20 * 60000
+const gamesToday = (data) => (data.sport || []).filter((g) => minsUntil(at(g.startIso)) > -12 * 60)
+const liveGames = (data) => (fresh(data) ? gamesToday(data).filter((g) => g.state === 'live') : [])
+const nextGames = (data) => gamesToday(data).filter((g) => g.state === 'next' && minsUntil(at(g.startIso)) > 0)
+const doneGames = (data) => gamesToday(data).filter((g) => g.state === 'done')
+const GAME_ICON = { football: 'soccerball', basketball: 'basketball.fill', darts: 'target' }
+/** „Nürnberg 57:58 Heidelberg“, ohne Stand „Nürnberg – Heidelberg“ */
+const scoreLine = (g) => (g.score ? g.title.replace(' – ', ` ${g.score} `) : g.title)
+/** Uhrzeit der Daten: Das iPhone aktualisiert selten, der Spielstand ist nie sekundengenau */
+const asOf = (data) => {
+  const df = new DateFormatter()
+  df.dateFormat = 'HH:mm'
+  return df.string(new Date(data.updated))
+}
 
 /** Was ist gerade am wichtigsten? */
 function pickFocus(data) {
@@ -130,7 +151,9 @@ function vehicleSymbol(product) {
 }
 
 function symbol(stack, name, size, color) {
-  const img = stack.addImage(SFSymbol.named(name).image)
+  // ältere iPhones kennen nicht jedes Symbol
+  const sf = SFSymbol.named(name) || SFSymbol.named('circle.fill')
+  const img = stack.addImage(sf.image)
   img.imageSize = new Size(size, size)
   img.tintColor = color
   return img
@@ -296,7 +319,7 @@ function tomorrowCard(parent, data) {
     text(r, t.title, F.body, C.ink)
     return
   }
-  const first = ((data.events && data.events.tomorrow) || [])[0]
+  const first = firstTomorrow(data)
   if (first) {
     const r = hstack(parent, 5)
     text(r, first.allDay ? 'Ganztags' : first.time, F.time, C.me)
@@ -323,6 +346,23 @@ function agendaRow(parent, timeLabel, title, timeColor = C.me) {
   text(r, title, F.body, C.ink)
 }
 
+/** Spiel als Zeile: läuft = Stand in Akzentfarbe, kommt = Uhrzeit, vorbei = Ergebnis gedämpft */
+function gameRow(parent, g) {
+  const r = hstack(parent, 6)
+  const live = g.state === 'live'
+  symbol(r, GAME_ICON[g.kind], 11, live ? C.accent : C.muted)
+  if (!large) {
+    // schmale Spalte: alles in einem Text, der etwas kleiner werden darf, sonst wird der Stand abgeschnitten
+    const label = text(r, g.state === 'next' ? `${g.time} ${g.title}` : scoreLine(g), F.body, live ? C.accent : g.state === 'done' ? C.muted : C.ink)
+    label.minimumScaleFactor = 0.7
+    return
+  }
+  if (g.state === 'next') text(r, g.time, F.time, C.accent)
+  else if (g.score) text(r, g.score, F.time, live ? C.accent : C.muted)
+  else if (live) text(r, 'Live', F.time, C.accent)
+  text(r, g.title, F.body, g.state === 'done' ? C.muted : C.ink)
+}
+
 function agenda(parent, data, focus, maxRows) {
   let rows = 0
   // laufende Timer zuerst (mit Countdown), sie sind das Dringendste
@@ -339,15 +379,21 @@ function agenda(parent, data, focus, maxRows) {
     parent.addSpacer(4)
   }
   const evening = focus.kind === 'tomorrow'
-  const events = evening ? (data.events && data.events.tomorrow) || [] : todayLeft(data)
+  const listed = evening ? (data.events && data.events.tomorrow) || [] : todayLeft(data)
+  // Ferien und Urlaub nur, wenn sonst nichts ansteht, und dann nur eine Zeile
+  const plans = listed.filter((e) => !e.leave)
+  const events = plans.length ? plans : listed.slice(0, 1)
   // was die Karte schon zeigt, nicht doppelt
-  const tomorrowFirst = !(data.trip && data.trip.leaveTime) ? ((data.events && data.events.tomorrow) || [])[0] : null
+  const tomorrowFirst = !(data.trip && data.trip.leaveTime) ? firstTomorrow(data) : null
   const shown = focus.shown !== undefined ? focus.shown : focus.kind === 'event' ? focus.event : focus.kind === 'day' ? nextTimed(data) : evening ? tomorrowFirst : null
   for (const e of events) {
     if (shown && e.title === shown.title && e.time === shown.time) continue
     const running = !evening && isRunning(e)
     add(() => agendaRow(parent, e.allDay ? 'Ganzt.' : running ? 'Jetzt' : e.time, e.title, running ? C.accent : C.me))
   }
+  // Sport: was läuft oder heute noch kommt; im mittleren Widget nur eins, sonst bleibt kein Platz für Todos
+  const games = [...liveGames(data), ...nextGames(data)].filter((g) => !focus.game || g.title !== focus.game.title)
+  for (const g of games.slice(0, large ? 3 : 1)) add(() => gameRow(parent, g))
   if (!evening && data.meal && focus.kind !== 'meal') {
     add(() => {
       const r = hstack(parent, 6)
@@ -379,7 +425,8 @@ function agenda(parent, data, focus, maxRows) {
       text(r, 'Keine Todos für heute', F.body, C.muted)
     })
   }
-  // Rest auffüllen, damit das Widget nicht leer wirkt: Einkauf, morgen früh
+  // Rest auffüllen, damit das Widget nicht leer wirkt: Ergebnisse von heute, Einkauf, morgen früh
+  for (const g of doneGames(data).slice(0, large ? 2 : 1)) add(() => gameRow(parent, g))
   const shop = data.shopping
   if (shop && shop.count) {
     add(() => {
@@ -388,7 +435,7 @@ function agenda(parent, data, focus, maxRows) {
       text(r, `${shop.count} im Einkauf · ${shop.items.slice(0, 3).join(', ')}`, F.body, C.ink)
     })
   }
-  const first = ((data.events && data.events.tomorrow) || [])[0]
+  const first = firstTomorrow(data)
   if (!evening && first) {
     add(() => {
       const r = hstack(parent, 6)
@@ -716,13 +763,25 @@ function homeRows(data, timers) {
   return rows
 }
 
+/** Spiel in der Liste unter dem Haus */
+const gameLine = (g, data) => ({
+  sym: GAME_ICON[g.kind],
+  label: g.state === 'next' ? `${g.time} ${g.title}` : scoreLine(g),
+  color: g.state === 'live' ? C.accent : C.muted,
+  note: g.state === 'live' && large ? `Stand ${asOf(data)}` : null,
+})
+
 function homeRow(parent, r) {
   const row = hstack(parent, 7)
   symbol(row, r.sym, 13, r.color)
   const label = text(row, r.label, F.body, C.ink)
-  if (label && small) label.minimumScaleFactor = 0.7
+  if (label && !large) label.minimumScaleFactor = 0.7
   // im kleinen Widget reicht die Ankunftszeit, sie enthält die Verspätung schon
   if (r.late && !small) text(row, r.late, F.time, C.late)
+  if (r.note) {
+    row.addSpacer()
+    text(row, r.note, F.tiny, C.muted)
+  }
   // Countdown nur im großen Widget, sonst ist es zu eng
   if (r.until && !large) text(row, r.end, F.time, C.accent)
   if (r.until && large) {
@@ -774,11 +833,14 @@ function houseWidget(w, data, stale) {
   const status = stale ? 'offline' : !data.home ? '' : quiet ? (large ? 'alles ruhig' : 'nichts an') : rows.length === 1 ? '1 Ding läuft' : `${rows.length} Dinge laufen`
   const sub = [wx ? `${wx.temp}°` : '', status].filter(Boolean).join(' · ')
   const idle = { sym: 'moon.zzz.fill', label: large ? 'Gerade ist nichts an' : 'Alles ruhig', color: C.muted }
+  // klein und mittel: Ist im Haus nichts los, steht dort das laufende Spiel
+  const live = liveGames(data).map((g) => gameLine(g, data))
+  const lines = [...rows, ...live].length ? [...rows, ...live] : [idle]
 
   if (small) {
     w.setPadding(12, 13, 9, 13)
     w.addSpacer()
-    homeRow(w, rows[0] || idle)
+    homeRow(w, rows[0] || lines[0])
     return
   }
   if (large) {
@@ -790,9 +852,10 @@ function houseWidget(w, data, stale) {
     panel.layoutVertically()
     panel.spacing = 4
     panel.size = new Size(W - 36, ground - 16)
-    // ist wenig los, stehen darunter noch Essen und Todos von heute
-    const extra = []
+    // ist wenig los, stehen darunter noch Sport, Essen und Todos von heute
+    const extra = liveGames(data).map((g) => gameLine(g, data))
     if (data.meal && !(data.home && data.home.cooking)) extra.push({ sym: 'fork.knife', label: data.meal.time ? `${data.meal.time} ${data.meal.title}` : data.meal.title, color: C.muted })
+    extra.push(...nextGames(data).slice(0, 1).map((g) => gameLine(g, data)))
     if (data.todos && data.todos.count) extra.push({ sym: 'checklist', label: data.todos.count === 1 ? data.todos.items[0].title : `${data.todos.count} Todos · ${data.todos.items[0].title}`, color: C.muted })
     for (const r of [...(rows.length ? rows : [idle]), ...extra].slice(0, 3)) homeRow(panel, r)
     panel.addSpacer()
@@ -807,7 +870,7 @@ function houseWidget(w, data, stale) {
   text(col, 'Zuhause', Font.boldRoundedSystemFont(17), C.ink)
   text(col, sub, F.small, C.ink)
   col.addSpacer()
-  for (const r of rows.length ? rows.slice(0, 3) : [idle]) {
+  for (const r of lines.slice(0, 3)) {
     homeRow(col, r)
     col.addSpacer(5)
   }
@@ -830,9 +893,14 @@ function nextUp(data) {
   const timed = todayLeft(data).filter((e) => !e.allDay)
   const running = timed.find(isRunning)
   const coming = timed.find((e) => !isRunning(e))
+  // läuft gerade ein Spiel und steht in der nächsten Stunde nichts an, steht der Spielstand da
+  const game = liveGames(data)[0]
+  if (game && !running && !(coming && minsUntil(at(coming.startIso)) <= 60)) return { label: `${game.comp} live · Stand ${asOf(data)}`, big: scoreLine(game), game }
   if (running && !(coming && minsUntil(at(coming.startIso)) <= 30)) return { label: `Jetzt bis ${running.end}`, big: running.title, event: running }
   if (coming) return { labelLive: at(coming.startIso), big: `${coming.title} ${coming.time}`, event: coming }
   if (data.meal && data.meal.time && minutesOf(data.meal.time) > now.getHours() * 60 + now.getMinutes()) return { label: `Kochen um ${data.meal.time}`, big: data.meal.title }
+  const later = nextGames(data)[0]
+  if (later) return { label: `${later.comp} · ${later.time}`, big: later.title, game: later }
   if (!data.events) return { label: 'Kalender', big: 'Gerade nicht geladen' }
   const next = data.events.tomorrow.find((e) => !e.allDay)
   if (next) return { label: `Morgen um ${next.time}`, big: next.title, event: next }
@@ -878,6 +946,8 @@ function arcWidget(w, data, stale) {
   // Punkte: Termine in ihrer Kalenderfarbe, Essen aprikose; Vergangenes klein
   const dots = ((data.events && data.events.arc) || []).map((e) => ({ min: minutesOf(e.time), c: CAL[String(e.color).replace('cal-', '')] || CAL.blue, past: minsUntil(at(e.endIso)) <= 0 }))
   if (data.meal && data.meal.time) dots.push({ min: minutesOf(data.meal.time), c: '#F4BE82', past: false })
+  // Spiele von heute: heller Punkt (Kalenderfarben gehören den Terminen)
+  for (const g of gamesToday(data)) dots.push({ min: minutesOf(g.time), c: '#EEF2EC', past: g.state === 'done' })
   for (const d of dots) {
     const [x, y] = spot(share(d.min))
     const r = d.past ? 4 : small ? 6 : 7
@@ -902,7 +972,8 @@ function arcWidget(w, data, stale) {
   w.addSpacer(small ? base + 4 : area * 0.37)
   if (next.labelLive) centered(liveRelative(w, next.labelLive, F.small, C.ink))
   else centered(text(w, next.label, F.small, C.ink))
-  const bigFont = Font.boldRoundedSystemFont(small ? 16 : 20)
+  // lange Zeilen (Spielstände) kleiner, sonst laufen sie über den Bogen
+  const bigFont = Font.boldRoundedSystemFont(small ? 16 : next.big && next.big.length > 20 ? 16 : 20)
   if (next.live) centered(liveRelative(w, next.live, bigFont, next.urgent ? C.accent : C.ink))
   else centered(text(w, next.big, bigFont, next.urgent ? C.accent : C.ink))
   if (large) w.addSpacer(area * 0.63 - 40 - 24)
@@ -915,9 +986,14 @@ function arcWidget(w, data, stale) {
   text(row, n ? (n === 1 ? '1 Todo' : `${n} Todos`) : 'Alles erledigt', F.small, C.ink)
   row.addSpacer()
   const timer = (data.timers || []).find((t) => minsUntil(at(t.endIso)) > 0)
+  const game = [...liveGames(data), ...nextGames(data)].find((g) => !next.game || g.title !== next.game.title)
   if (!small && timer) {
     symbol(row, isWash(timer.label) ? 'washer' : 'timer', 12, C.accent)
     text(row, `fertig ${timer.end}`, F.small, C.ink)
+    row.addSpacer()
+  } else if (!small && !large && game && (game.state === 'live' || !data.meal)) {
+    symbol(row, GAME_ICON[game.kind], 12, C.accent)
+    text(row, game.state === 'live' ? scoreLine(game) : `${game.time} ${game.title}`, F.small, C.ink)
     row.addSpacer()
   } else if (!small && data.meal) {
     symbol(row, 'fork.knife', 12, C.accent)
@@ -932,7 +1008,7 @@ function arcWidget(w, data, stale) {
   if (large) {
     w.addSpacer(18)
     // was groß im Bogen steht, nicht noch mal in der Liste
-    agenda(w, data, { ...pickFocus(data), shown: next.event || null }, 7)
+    agenda(w, data, { ...pickFocus(data), shown: next.event || null, game: next.game }, 7)
     w.addSpacer()
   }
 }
@@ -1047,7 +1123,7 @@ async function photoWidget(w, data, stale) {
   w.addSpacer()
   headline(w, small ? F.small : Font.boldRoundedSystemFont(large ? 20 : 17))
   w.addSpacer(small ? 1 : 3)
-  if (small) text(w, next.live ? next.label : next.big, F.title, C.ink)
+  if (small) text(w, next.live ? next.label : next.big, F.title, C.ink).minimumScaleFactor = 0.65
   else upcoming(w)
 }
 
@@ -1074,15 +1150,15 @@ async function build() {
   const data = res.data
   const focus = pickFocus(data)
 
-  // bei einem bevorstehenden Weg öfter aktualisieren (Verspätungen); der Countdown läuft ohnehin von selbst
+  // bei einem bevorstehenden Weg oder laufenden Spiel öfter aktualisieren (Verspätungen, Spielstand; das iPhone entscheidet am Ende selbst); der Countdown läuft ohnehin von selbst
   const soonTrip = focus.kind === 'trip' && minsUntil(at(focus.trip.leaveAt)) < 60
-  w.refreshAfterDate = new Date(now.getTime() + (soonTrip ? 5 : 15) * 60 * 1000)
+  w.refreshAfterDate = new Date(now.getTime() + (soonTrip || liveGames(data).length ? 5 : 15) * 60 * 1000)
 
   if (view) {
     await PICTURES[view](w, data, res.stale)
     // sobald sich im Bild etwas ändert (Timer fertig, jemand kommt an), sonst alle 15 Min
     const soon = [...(data.timers || []).map((t) => t.endIso), ...((data.home && data.home.drives) || []).map((d) => d.etaIso)].map((x) => minsUntil(at(x)) + 0.5).filter((x) => x > 1)
-    const wait = Math.min(soonTrip || (data.home && data.home.drives.length) ? 5 : 15, ...soon)
+    const wait = Math.min(soonTrip || liveGames(data).length || (data.home && data.home.drives.length) ? 5 : 15, ...soon)
     w.refreshAfterDate = new Date(now.getTime() + wait * 60 * 1000)
     return w
   }
@@ -1094,6 +1170,9 @@ async function build() {
     const timer = (data.timers || [])[0]
     if (timer && focus.kind !== 'trip') {
       timerRow(w, timer)
+      w.addSpacer(3)
+    } else if (liveGames(data).length && focus.kind !== 'trip') {
+      gameRow(w, liveGames(data)[0])
       w.addSpacer(3)
     } else if (data.todos && data.todos.count && (focus.kind === 'day' || focus.kind === 'tomorrow')) {
       const r = hstack(w, 5)
