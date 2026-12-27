@@ -23,6 +23,8 @@ export type CalendarEvent = {
   skipDays?: string[]
   /** Eintrag aus einem Schichtkalender: Art laut shift_types (label null = unbekannter Titel) */
   shift?: { label: string | null; icon: string; free: boolean }
+  /** Ferien (für alle, ohne Person) oder Urlaub: ganztägig, als schmale Zeile wie eine Schicht */
+  leave?: 'ferien' | 'urlaub'
 }
 
 type Response = { events: CalendarEvent[]; errors: string[]; visitMode: boolean }

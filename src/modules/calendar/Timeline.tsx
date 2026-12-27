@@ -66,7 +66,7 @@ function layout(events: CalendarEvent[], day: string): Placed[] {
   return out
 }
 
-const tone = (e: CalendarEvent) => (e.color === 'blue' ? 'hb-person-a' : e.color === 'berry' ? 'hb-person-b' : e.color ? `hb-cal-${e.color}` : 'hb-person-open')
+const tone = (e: CalendarEvent) => (e.color === 'blue' ? 'hb-person-a' : e.color === 'berry' ? 'hb-person-b' : e.color && e.color !== 'neutral' ? `hb-cal-${e.color}` : 'hb-person-open')
 
 const berlinHHMMOf = (iso: string) => {
   const { hh, mm } = berlinTime(new Date(iso))
@@ -121,7 +121,7 @@ export function DayTimeline({ day, events, range, allDaySlots, hourPx, onTapEven
   const span = (range.to - range.from) * 60
   const pct = (min: number) => ((min - range.from * 60) / span) * 100
   // Schichten oben bei den ganztägigen Einträgen, nicht als Block über dem ganzen Dienst
-  const allDay = events.filter(isTopRow)
+  const allDay = events.filter(isTopRow).sort((a, b) => Number(!!b.shift) - Number(!!a.shift) || Number(!!a.who) - Number(!!b.who))
   const placed = layout(
     events.filter((e) => !e.shift),
     day,
@@ -138,7 +138,7 @@ export function DayTimeline({ day, events, range, allDaySlots, hourPx, onTapEven
     e.shift ? (
       <AllDay
         key={e.id}
-        title={[e.shift.free ? 'frei' : shiftName(e), shiftTime(e, day)].filter(Boolean).join(' ')}
+        title={[e.shift.free ? 'frei' : shiftName(e, true), shiftTime(e, day)].filter(Boolean).join(' ')}
         icon={shiftIcon(e.shift.icon)}
         className={`hb-tl-allday is-shift ${tone(e)}`}
       />
@@ -298,7 +298,7 @@ function Block({ title, time, className, style, onTap }: { title: string; time: 
 /** Ganztägiger Termin oben im Zeitplan: eine Zeile, knappere Fassung statt „…“ */
 function AllDay({ title, className, onTap, icon }: { title: string; className: string; onTap?: () => void; icon?: LucideIcon }) {
   const ref = useRef<HTMLDivElement>(null)
-  const variants = titleVariants(title)
+  const variants = titleVariants(title).map((x) => (icon ? { ...x, icon: undefined } : x)) // eigenes Symbol (Schicht, Ferien): kein zweites
   const v = variants[useFitLevel(ref, variants.length, title)]
   return (
     <div

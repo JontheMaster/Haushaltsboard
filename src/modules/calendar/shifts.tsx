@@ -67,12 +67,13 @@ export function shiftTime(e: CalendarEvent, day: string, compact = false): strin
   return `${t(e.start)}–${t(e.end)}`
 }
 
-/** Name der Schicht: Art aus shift_types, unbekannt = Originaltitel */
-export const shiftName = (e: CalendarEvent) => e.shift?.label ?? (e.title || 'Schicht')
+/** Name der Schicht: Art aus shift_types, unbekannt = Originaltitel; in schmalen Spalten nur „Ferien“ statt „Weihnachtsferien“ */
+export const shiftName = (e: CalendarEvent, compact = false) => (compact && e.leave === 'ferien' ? 'Ferien' : (e.shift?.label ?? (e.title || 'Schicht')))
 
 /** Schichten von den übrigen Terminen trennen; `free: false` lässt „frei“ ganz weg (Termine-Kachel) */
 export function splitShifts(events: CalendarEvent[], { free }: { free: boolean }): { shifts: CalendarEvent[]; rest: CalendarEvent[] } {
-  const shifts = events.filter((e) => e.shift && (free || !e.shift.free))
+  // Ferien (ohne Person) zuerst, dann wer Urlaub oder Dienst hat
+  const shifts = events.filter((e) => e.shift && (free || !e.shift.free)).sort((a, b) => Number(!!a.who) - Number(!!b.who))
   return { shifts, rest: events.filter((e) => !e.shift) }
 }
 
@@ -84,6 +85,8 @@ export const isTopRow = (e: CalendarEvent) => e.allDay || !!e.shift
 
 /** Farben der Zeile aus der Kalenderfarbe (blue/berry = Personenfarben, sonst cal-*) */
 function tone(color: string | undefined): CSSProperties {
+  // Ferien gelten für alle, darum keine Personen- oder Kalenderfarbe
+  if (color === 'neutral') return { '--sh-bar': 'var(--ink-muted)', '--sh-soft': 'var(--surface-sunken)', '--sh-ink': 'var(--ink)' } as CSSProperties
   const base = color === 'blue' ? 'person-a' : color === 'berry' || !color ? 'person-b' : `cal-${color}`
   return { '--sh-bar': `var(--${base})`, '--sh-soft': `var(--${base}-soft)`, '--sh-ink': `var(--${base}-ink)` } as CSSProperties
 }
@@ -93,7 +96,7 @@ function tone(color: string | undefined): CSSProperties {
  * Die Farbe ist die des Kalenders; die Art steht immer als Symbol und Wort daneben (Farbe nie allein).
  */
 export function ShiftLine({ e, day, wall, compact }: { e: CalendarEvent; day: string; wall?: boolean; compact?: boolean }) {
-  const name = shiftName(e)
+  const name = shiftName(e, compact)
   const time = shiftTime(e, day, compact)
   const who = e.who ?? ''
   const text = [who, [name, time].filter(Boolean).join(' ')].filter(Boolean).join(' · ')

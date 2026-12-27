@@ -532,12 +532,17 @@ function pen(ctx, s = 1, ox = 0, oy = 0) {
   return p
 }
 
-function canvas(size) {
+/** iOS zeigt zu große Bilder im Widget gar nicht an (Grenze je nach iPhone ab ca. 718.000 Pixel, beobachtet) */
+const MAX_PIXELS = 650000
+
+/** Zeichenfläche mit festem Maßstab `k` (Pixel pro Punkt): 3-fach scharf, das große Widget 2-fach, sonst bleibt es leer */
+function canvas({ width, height }) {
+  const k = width * height * 9 <= MAX_PIXELS ? 3 : 2
   const ctx = new DrawContext()
-  ctx.size = size
+  ctx.size = new Size(width * k, height * k)
   ctx.opaque = true
-  ctx.respectScreenScale = true
-  return ctx
+  ctx.respectScreenScale = false
+  return { ctx, k }
 }
 
 // ───────── Himmel ─────────
@@ -745,8 +750,8 @@ function houseWidget(w, data, stale) {
   const s = large ? W / 330 : (H - ground - 8) / 218
   const floor = H - ground
   const ox = large ? (W - 320 * s) / 2 : small ? W / 2 - 160 * s : 18 - 50 * s
-  const ctx = canvas(size)
-  const p = pen(ctx)
+  const { ctx, k: px } = canvas(size)
+  const p = pen(ctx, px)
   drawSky(p, W, H, floor, phase, code)
   if (large && phase !== 'dusk' && code <= 2) {
     p.dot(W - 40, 40, 16, phase === 'day' ? '#F2CF73' : '#F7E4AA')
@@ -853,8 +858,8 @@ function arcWidget(w, data, stale) {
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const here = share(nowMin)
 
-  const ctx = canvas(size)
-  const p = pen(ctx)
+  const { ctx, k: px } = canvas(size)
+  const p = pen(ctx, px)
   drawSky(p, W, H, area, phase, code)
   const hill = area - (small ? 34 : 32)
   p.fill(`M0 ${hill} Q${W * 0.25} ${hill - 16} ${W * 0.55} ${hill - 1} Q${W * 0.8} ${hill + 8} ${W} ${hill - 10} L${W} ${H} L0 ${H} Z`, SKY[phase].hill)
@@ -934,17 +939,31 @@ function arcWidget(w, data, stale) {
 
 // ───────── Foto des Tages ─────────
 
+/** Verkleinern: Widgets haben nur ca. 30 MB Speicher, ein großes Foto braucht davon schon ein Drittel */
+function smaller(img) {
+  const k = 1100 / Math.max(img.size.width, img.size.height)
+  if (k >= 1) return img
+  const width = Math.round(img.size.width * k)
+  const height = Math.round(img.size.height * k)
+  const ctx = new DrawContext()
+  ctx.size = new Size(width, height)
+  ctx.opaque = true
+  ctx.respectScreenScale = false
+  ctx.drawImageInRect(img, new Rect(0, 0, width, height))
+  return ctx.getImage()
+}
+
 /** Foto laden; dasselbe Bild nur einmal am Tag übertragen */
 async function loadPhoto(photo) {
-  const file = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto.jpg')
-  const idFile = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto.txt')
+  const file = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto-klein.jpg')
+  const idFile = fm.joinPath(fm.documentsDirectory(), 'haushaltsboard-foto-klein.txt')
   const have = fm.fileExists(file) && fm.fileExists(idFile)
   if (have && (!photo || fm.readString(idFile) === photo.id)) return fm.readImage(file)
   if (!photo) return null
   try {
     const req = new Request(photo.url)
     req.timeoutInterval = 20
-    const img = await req.loadImage()
+    const img = smaller(await req.loadImage())
     fm.writeImage(file, img)
     fm.writeString(idFile, photo.id)
     return img
@@ -957,8 +976,8 @@ async function photoWidget(w, data, stale) {
   const size = widgetSize()
   const { width: W, height: H } = size
   const img = await loadPhoto(data.photo)
-  const ctx = canvas(size)
-  const p = pen(ctx)
+  const { ctx, k: px } = canvas(size)
+  const p = pen(ctx, px)
   p.rect(0, 0, W, H, '#141A18')
   // Hochformat im breiten Widget: Bild links, Text rechts, sonst wären Köpfe abgeschnitten
   const split = !small && !large && !!img && img.size.height > img.size.width
@@ -968,7 +987,7 @@ async function photoWidget(w, data, stale) {
     const iw = img.size.width * k
     const ih = img.size.height * k
     // eher oben anschneiden als unten: Gesichter sind meist in der oberen Hälfte
-    ctx.drawImageInRect(img, new Rect((box - iw) / 2, (H - ih) * 0.35, iw, ih))
+    ctx.drawImageInRect(img, new Rect(((box - iw) / 2) * px, (H - ih) * 0.35 * px, iw * px, ih * px))
     if (split) p.rect(box, 0, W - box, H, '#141A18')
     else {
       const from = Math.round(H * (large ? 0.6 : 0.3))

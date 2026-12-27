@@ -3,6 +3,7 @@
 import ICAL from 'npm:ical.js@2'
 import { adminClient } from './http.ts'
 import { trimIcs } from './icsFilter.ts'
+import { leaveOf } from './leave.ts'
 
 const TZ = 'Europe/Berlin'
 /** Zeitraum: diese und nächste Woche (für die Wochenansicht) */
@@ -31,6 +32,8 @@ export type CalendarEvent = {
   location?: string
   /** Eintrag aus einem Schichtkalender (calendars.kind = 'schicht'): Art laut shift_types, sonst „Schicht“ */
   shift?: Shift
+  /** Ferien oder Urlaub (leave.ts): steht wie eine Schicht als schmale Zeile da, die Aufräum-Regeln gelten nicht */
+  leave?: 'ferien' | 'urlaub'
 }
 
 /** Schicht-Art eines Eintrags; `label` null = unbekannter Titel (die App zeigt dann den Originaltext) */
@@ -59,6 +62,18 @@ export function shiftOf(title: string, types: ShiftType[]): Shift {
   return hit ? { label: hit.label, icon: hit.icon, free: hit.is_free } : { label: null, icon: 'briefcase', free: false }
 }
 
+/** Schicht-Zeile eines Eintrags: aus dem Schichtkalender, sonst Ferien (ohne Person, neutrale Farbe) und Urlaub aus jedem Kalender */
+function rowOf(e: CalendarEvent, isShiftCalendar: boolean, types: ShiftType[]): Partial<CalendarEvent> {
+  const shift = isShiftCalendar ? shiftOf(e.title, types) : undefined
+  const leave = e.allDay && !shift?.label ? leaveOf(e.title, daysBetween(e.start, e.end)) : null
+  if (!leave) return shift ? { shift } : {}
+  return {
+    shift: { label: leave.label, icon: leave.icon, free: false },
+    leave: leave.kind,
+    ...(leave.kind === 'ferien' ? { who: null, person: null, color: 'neutral' } : {}),
+  }
+}
+
 // ───────── Aufräumen ─────────
 
 /** Ganztägige Einträge, die länger dauern, sind Zeiträume (z. B. „Bachelor Thesis“) und keine Termine */
@@ -73,6 +88,7 @@ function daysBetween(a: string, b: string): number {
 /**
  * Regeln, mit ALLEN Kalendern gerechnet (auch denen, die im Besuchsmodus verschwinden):
  * 1. Ganztags-Zeiträume über 14 Tage fallen weg.
+ * Ferien und Urlaub (`leave`) bleiben immer stehen, sie sind nur eine schmale Zeile.
  * 2. Ein mehrtägiger Ganztags-Eintrag fällt an Tagen weg, an denen ein Termin mit Uhrzeit aus demselben
  *    Kalender liegt oder einer, dessen Titel mit dem Kalendernamen beginnt („Uni - Livestream“).
  */
@@ -80,7 +96,7 @@ function tidy(events: CalendarEvent[], fromDay: string, toDay: string): Calendar
   const timed = events.filter((e) => !e.allDay)
   const out: CalendarEvent[] = []
   for (const e of events) {
-    if (!e.allDay) {
+    if (!e.allDay || e.leave) {
       out.push(e)
       continue
     }
@@ -282,7 +298,7 @@ export async function loadEvents({ hideAlways = false, all = false } = {}) {
           who: owner?.name ?? null,
           hideInVisit: c.hide_in_visit,
           color: c.color,
-          ...(c.kind === 'schicht' ? { shift: shiftOf(e.title, (shiftTypes ?? []) as ShiftType[]) } : {}),
+          ...rowOf(e, c.kind === 'schicht', (shiftTypes ?? []) as ShiftType[]),
         }))
       } catch (e) {
         console.error(c.id, e)
