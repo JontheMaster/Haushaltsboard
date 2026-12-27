@@ -8,6 +8,7 @@ import { Toggle } from '../../components/Toggle'
 import { useMembers } from '../../lib/members'
 import type { Json } from '../../lib/database.types'
 import { supabase } from '../../lib/supabase'
+import { shelfLife, suggestWarnDays } from '../remember/shelfLife'
 import { APP_URL, CATEGORIES, ICONS, NFC_URL, runAction, slugify, TYPES, type NfcAction, type NfcCategory, type NfcType } from './nfcStore'
 import type { RuleOption } from './useChoreRules'
 
@@ -43,6 +44,17 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
 
   const p = (k: string) => (typeof params[k] === 'string' ? (params[k] as string) : '')
   const set = (k: string, v: unknown) => setParams((x) => ({ ...x, [k]: v }))
+  // „Ist da oder offen“: Richtwert zum Lebensmittel; füllt die Tage aus, solange niemand selbst etwas eingetragen hat
+  const [daysTouched, setDaysTouched] = useState(action.params?.days !== undefined)
+  const freshState = params.state === 'offen' ? 'offen' : 'da'
+  const guide = type === 'fresh' ? shelfLife(p('title'), freshState) : null
+  function applyGuide(days: number | null) {
+    setParams((x) => ({ ...x, days: days ?? '', warn_days: days === null ? 1 : suggestWarnDays(days) }))
+  }
+  function setFood(title: string, state: 'da' | 'offen') {
+    setParams((x) => ({ ...x, title, state }))
+    if (!daysTouched) applyGuide(shelfLife(title, state)?.days ?? null)
+  }
   const effectiveSlug = slugTouched ? slug : slugify(label)
 
   // nur die Felder des gewählten Bausteins speichern
@@ -288,7 +300,7 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
           <>
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink">Was</span>
-              <input value={p('title')} maxLength={60} onChange={(e) => set('title', e.target.value)} placeholder="z. B. Apfelmus" className={INPUT} />
+              <input value={p('title')} maxLength={60} onChange={(e) => setFood(e.target.value, freshState)} placeholder="z. B. Apfelmus" className={INPUT} />
             </label>
             <Choice<string>
               label="Wann tippst du"
@@ -296,8 +308,8 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
                 { value: 'da', label: 'Wenn wir es kaufen' },
                 { value: 'offen', label: 'Wenn ich es aufmache' },
               ]}
-              isSelected={(v) => v === (params.state ?? 'da')}
-              onSelect={(v) => set('state', v)}
+              isSelected={(v) => v === freshState}
+              onSelect={(v) => setFood(p('title'), v === 'offen' ? 'offen' : 'da')}
             />
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink">Hält ab dann (Tage)</span>
@@ -307,11 +319,28 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
                 min={1}
                 max={365}
                 value={String(params.days ?? '')}
-                onChange={(e) => set('days', e.target.value === '' ? '' : Number(e.target.value))}
+                onChange={(e) => {
+                  setDaysTouched(e.target.value !== '')
+                  set('days', e.target.value === '' ? '' : Number(e.target.value))
+                }}
                 placeholder="z. B. 5"
                 className={INPUT}
               />
+              {guide && (guide.days === null || guide.days === Number(params.days)) && (
+                <span role="status" className="text-label text-ink-muted">
+                  {guide.days !== null
+                    ? `Richtwert für ${guide.label}, ändere ihn, wie es für euch passt. Das Datum auf der Packung geht vor.`
+                    : freshState === 'da'
+                      ? `${guide.label}: Beim Kauf zählt das Datum auf der Packung.`
+                      : `Für ${guide.label} habe ich nur einen Richtwert ab dem Kauf.`}
+                </span>
+              )}
             </label>
+            {guide && guide.days !== null && guide.days !== Number(params.days) && (
+              <Button type="button" className="self-start" onClick={() => applyGuide(guide.days)}>
+                {`Richtwert für ${guide.label} übernehmen: ${guide.days} ${guide.days === 1 ? 'Tag' : 'Tage'}`}
+              </Button>
+            )}
             <label className="flex flex-col gap-2">
               <span className="text-label text-ink">Bescheid geben (Tage vorher)</span>
               <input
