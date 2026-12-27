@@ -47,7 +47,7 @@ if (!config.runsInWidget) {
 }
 // auf den Bildern steht immer helle Schrift
 if (view) {
-  Object.assign(C, { ink: new Color('#EEF2EC'), muted: new Color('#A2AFA8'), accent: new Color('#F4BE82'), me: new Color('#A9C7E6'), ok: new Color('#BCD49A'), late: new Color('#F0897A') })
+  Object.assign(C, { bgTop: new Color('#1E2824'), bgBottom: new Color('#121917'), ink: new Color('#EEF2EC'), muted: new Color('#A2AFA8'), accent: new Color('#F4BE82'), me: new Color('#A9C7E6'), ok: new Color('#BCD49A'), late: new Color('#F0897A') })
 }
 
 const small = family === 'small'
@@ -1133,15 +1133,20 @@ const PICTURES = { haus: houseWidget, bogen: arcWidget, foto: photoWidget }
 
 async function build() {
   const w = new ListWidget()
-  const g = new LinearGradient()
-  g.colors = [C.bgTop, C.bgBottom]
-  g.locations = [0, 1]
-  w.backgroundGradient = g
+  // Farbverlauf nur ohne Bild: In Scriptable liegt er über `backgroundImage` und verdeckt es (Screenshot Jonathan 27.12.2026)
+  const gradient = () => {
+    const g = new LinearGradient()
+    g.colors = [C.bgTop, C.bgBottom]
+    g.locations = [0, 1]
+    w.backgroundGradient = g
+  }
+  if (!view) gradient()
   w.url = APP
   w.setPadding(small ? 13 : 14, 14, 12, 14)
 
   const res = await load()
   if (res.error) {
+    if (view) gradient()
     eyebrow(w, 'house.fill', 'Haushaltsboard')
     w.addSpacer(6)
     text(w, res.error === 'Link ungültig oder erneuert' ? 'Link erneuert? Code in der App neu kopieren.' : res.error, F.small, C.muted, 3)
