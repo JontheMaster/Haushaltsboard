@@ -440,7 +440,7 @@ function AssignEditor({ tx, cats, onDone }: { tx: FinTx; cats: FinCategory[]; on
           <span className={`hb-fin-amount hb-fin-big ${tx.amount > 0 ? 'is-in' : ''}`}>{euro(tx.amount, true)}</span>
         </div>
         {tx.purpose && <span className="text-label text-ink-muted">{tx.purpose}</span>}
-        {tx.review_reason && <span className="text-label font-semibold text-warning">{tx.review_reason}</span>}
+        {tx.needs_review && tx.review_reason && <span className="text-label font-semibold text-warning">{tx.review_reason}</span>}
       </div>
 
       <div className="hb-fin-chips" role="group" aria-label="Kategorie">
