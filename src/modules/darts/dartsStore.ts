@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { setsToWin } from '../../../supabase/functions/_shared/dartsFormat.ts'
-import { berlinDay, berlinHHMM, berlinTime } from '../../lib/time'
+import { playedInSets, toWin } from '../../../supabase/functions/_shared/dartsFormat.ts'
+import { addDays, berlinDay, berlinHHMM, berlinTime } from '../../lib/time'
 import { supabase } from '../../lib/supabase'
 
 // Dart (Wunsch Jonathan 14.12.2026): Spielplan aus darts_days (füllt die Edge Function `darts` von TheSportsDB).
@@ -43,7 +43,8 @@ function load() {
   supabase
     .from('darts_days')
     .select('id, day, title, venue, description, sessions')
-    .gte('day', berlinDay())
+    // ab gestern: lange Abende laufen über Mitternacht
+    .gte('day', addDays(berlinDay(), -1))
     .order('day')
     .then(({ data }) => {
       state = {
@@ -58,11 +59,11 @@ function load() {
 /**
  * Die Quelle trägt Endergebnisse oft erst spät ein und schreibt ein fertiges Spiel noch als „v“ mit Satzstand
  * (16.12.2026: Humphries 3:0 Sätze stand noch als laufend da, Springer spielte schon). Wie viele Sätze zum Sieg
- * nötig sind, steht bei der WM über die Runde fest (`setsToWin`), sonst zeigen es die fertigen Spiele derselben Session (sonst desselben Tages); erreicht der Satzstand das,
+ * nötig sind, steht bei der WM über die Runde fest (`toWin`), sonst zeigen es die fertigen Spiele derselben Session (sonst desselben Tages); erreicht der Satzstand das,
  * gilt das Spiel als beendet.
  */
 export function settleByLive(day: DartDay): DartDay {
-  const format = setsToWin(day.title, day.description)
+  const format = toWin(day.title, day.description)
   const dayTarget = winTarget(day.sessions.flatMap((s) => s.matches))
   return {
     ...day,
@@ -130,10 +131,10 @@ export function useDarts(): State {
 }
 
 // ── Wann die Kachel an der Wand dasteht ───────────────────────────────────────────────────────────
-/** Abend-Session: von 16 bis 23 Uhr */
+/** Abend-Session: von 16 bis 23 Uhr, länger, solange noch gespielt wird (27.12.2026: ab Runde 3 oft bis nach 23 Uhr) */
 export const EVENING_FROM = 16
 export const EVENING_TO = 23
-/** Nachmittags-Session nur Samstag und Sonntag (Wunsch Jonathan): von 12 bis 17 Uhr, danach übernimmt der Abend */
+/** Nachmittags-Session nur Samstag und Sonntag (Wunsch Jonathan): von 12 bis 17 Uhr (bzw. bis sie vorbei ist), danach übernimmt der Abend */
 export const AFTERNOON_FROM = 12
 export const AFTERNOON_TO = 17
 
@@ -152,12 +153,20 @@ export type CurrentSession = { day: DartDay; session: DartSession }
 export function wallSession(days: DartDay[], now: Date): CurrentSession | null {
   const today = berlinDay(now)
   const hour = hourOf(now)
+  // nach Mitternacht: der Abend von gestern, solange er läuft
+  if (hour < 3)
+    for (const day of days.filter((d) => d.day === addDays(today, -1))) {
+      const evening = day.sessions.find((s) => s.name === 'evening' && s.matches.length)
+      if (evening && isLive(day, evening, now)) return { day, session: evening }
+    }
   for (const day of days.filter((d) => d.day === today)) {
     const afternoon = day.sessions.find((s) => s.name === 'afternoon' && s.matches.length)
     const evening = day.sessions.find((s) => s.name === 'evening' && s.matches.length)
-    if (afternoon && isWeekend(today) && hour >= AFTERNOON_FROM && hour < AFTERNOON_TO) return { day, session: afternoon }
+    const eveningStarted = !!evening?.start && now.getTime() >= Date.parse(evening.start)
+    if (afternoon && isWeekend(today) && hour >= AFTERNOON_FROM && (hour < AFTERNOON_TO || (!eveningStarted && isLive(day, afternoon, now))))
+      return { day, session: afternoon }
     const eveningFrom = afternoon && isWeekend(today) ? AFTERNOON_TO : EVENING_FROM
-    if (evening && hour >= eveningFrom && hour < EVENING_TO) return { day, session: evening }
+    if (evening && hour >= eveningFrom && (hour < EVENING_TO || isLive(day, evening, now))) return { day, session: evening }
   }
   return null
 }
@@ -204,6 +213,14 @@ export function eventName(title: string): string {
           .replace(/^(paddy power|bet365|betfred|cazoo|mr vegas|boylesports|ladbrokes|unibet)\s+/i, '')
           .replace(/\s*\b(round\s+\d+\s*)?day\s+\d+.*$/i, '')
           .trim()
+  const late = /\bsemi[\s-]*final/i.test(title)
+    ? 'Halbfinale'
+    : /\bquarter[\s-]*final/i.test(title)
+      ? 'Viertelfinale'
+      : name === 'WM' && /\bfinals?\b/i.test(title)
+        ? 'Finale'
+        : null
+  if (late) return `${name.replace(/\s*\b(quarter|semi)[\s-]*finals?\b/i, '').trim()} · ${late}`
   return round ? `${name} · ${round}. Runde` : dayNo ? `${name} · Tag ${dayNo}` : name
 }
 
@@ -223,7 +240,7 @@ export function currentMatch(s: DartSession): number {
 
 /**
  * Höchstdauer eines Spiels: bei der WM (Sätze) 18 Min pro nötigem Satz (1. Runde, 3 Sätze → 54 Min; ein WM-Spiel dauert meist 35–50 Min), sonst
- * (Legs) 5 Min pro Leg + 10. Bewusst großzügig: nur eine Grenze, keine Uhrzeit, die angezeigt wird.
+ * (Legs) 5 Min pro nötigem Leg + 10. Bewusst großzügig: nur eine Grenze, keine Uhrzeit, die angezeigt wird.
  */
 const MIN_PER_SET = 18
 /** ab Runde 3 (4+ Sätze zum Sieg) mehr Zeit pro Satz und Reserve: am 27.12.2026 lief Spiel 1 nach 90 Min noch */
@@ -232,7 +249,8 @@ const LONG_BUFFER = 15
 const MIN_PER_LEG = 5
 /** ohne fertiges Spiel: so viele Sätze zum Sieg (WM-Auftakt) bzw. Legs */
 const DEFAULT_SETS = 3
-const DEFAULT_LEGS = 6
+const DEFAULT_LEGS = 10
+const PREMIER_LEAGUE_LEGS = 6
 
 export type SessionState = {
   /** läuft gerade (Live-Abzeichen, „Jetzt schauen“) */
@@ -255,8 +273,9 @@ export function sessionState(day: DartDay, s: DartSession, now: Date): SessionSt
   const elapsedMin = (now.getTime() - Date.parse(s.start)) / 60_000
   const first = currentMatch(s)
   if (elapsedMin < 0 || first < 0) return idle
-  const sets = /world darts championship/i.test(day.title)
-  const need = setsToWin(day.title, day.description) ?? winTarget(s.matches) ?? winTarget(day.sessions.flatMap((x) => x.matches)) ?? (sets ? DEFAULT_SETS : DEFAULT_LEGS)
+  const sets = playedInSets(day.title)
+  const fallback = sets ? DEFAULT_SETS : /premier league/i.test(day.title) ? PREMIER_LEAGUE_LEGS : DEFAULT_LEGS
+  const need = toWin(day.title, day.description) ?? winTarget(s.matches) ?? winTarget(day.sessions.flatMap((x) => x.matches)) ?? fallback
   const long = sets && need > 3
   const maxMatch = long ? need * LONG_MIN_PER_SET : sets ? need * MIN_PER_SET : need * MIN_PER_LEG + 10
   const byTime = Math.max(0, Math.floor((elapsedMin - (long ? LONG_BUFFER : 0)) / maxMatch))

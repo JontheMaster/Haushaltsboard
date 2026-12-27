@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { setsToWin } from '../../../supabase/functions/_shared/dartsFormat.ts'
+import { toWin } from '../../../supabase/functions/_shared/dartsFormat.ts'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
-const { currentMatch, sessionState, settleByLive } = await import('./dartsStore')
+const { currentMatch, eventName, nextSession, sessionState, settleByLive, wallSession } = await import('./dartsStore')
 
 // echte Daten vom 16.12.2026, 23 Uhr: Humphries 3:0 Sätze stand bei der Quelle noch als laufend da
 const day = {
@@ -97,15 +97,17 @@ const round3 = {
 describe('Dart: Satzzahl nach Runde', () => {
   it('liest die Runde aus Titel und Beschreibung', () => {
     const wm = 'Paddy Power World Darts Championship'
-    expect(setsToWin(`${wm} Day 4`, 'Monday December 14 · Round One x8')).toBe(3)
-    expect(setsToWin(`${wm} Round 2 Day 1`, null)).toBe(3)
-    expect(setsToWin(`${wm} Round 3 Day 1`, 'Round Three x 6')).toBe(4)
-    expect(setsToWin(`${wm} Round 4 Day 2`, null)).toBe(4)
-    expect(setsToWin(`${wm} Quarter-Finals`, 'Quarter Finals x 4')).toBe(5)
-    expect(setsToWin(`${wm} Semi Finals`, null)).toBe(6)
-    expect(setsToWin(`${wm} Final`, null)).toBe(7)
-    expect(setsToWin(`${wm} Day 4`, null)).toBeNull()
-    expect(setsToWin('Premier League Darts Final', null)).toBeNull()
+    expect(toWin(`${wm} Day 4`, 'Monday December 14 · Round One x8')).toBe(3)
+    expect(toWin(`${wm} Round 2 Day 1`, null)).toBe(3)
+    expect(toWin(`${wm} Round 3 Day 1`, 'Round Three x 6')).toBe(4)
+    expect(toWin(`${wm} Round 4 Day 2`, null)).toBe(4)
+    expect(toWin(`${wm} Quarter-Finals`, 'Quarter Finals x 4')).toBe(5)
+    expect(toWin(`${wm} Semi Finals`, null)).toBe(6)
+    expect(toWin(`${wm} Final`, null)).toBe(7)
+    expect(toWin(`${wm} Day 4`, null)).toBeNull()
+    expect(toWin(`${wm} Final`, 'After the semi-finals two players remain in the final')).toBe(7)
+    expect(toWin('BetMGM Premier League Night 1', 'Quarter Finals')).toBeNull()
+    expect(toWin('Betfred World Matchplay Day 7', 'Quarter-Finals x2, Best of 31 Legs')).toBe(16)
   })
   it('Runde 3: Spiel 1 darf nach 90 Minuten noch laufen, danach geht es weiter', () => {
     const s = round3.sessions[0]
@@ -119,5 +121,58 @@ describe('Dart: Satzzahl nach Runde', () => {
     expect(settleByLive(d).sessions[0].matches[0].home_score).toBeNull()
     d.sessions[0].matches[0].live = { home: 4, away: 1 }
     expect(settleByLive(d).sessions[0].matches[0].home_score).toBe(4)
+  })
+})
+
+/** Tag mit Nachmittag (13:30) und Abend (20:00, bzw. 20:30) in Berlin, noch ohne Ergebnisse */
+const open = (day: string, title: string, afternoon: number, evening: number, eveningStart = '19:00') => {
+  const ms = (n: number) => Array.from({ length: n }, (_, i) => ({ n: i + 1, home: `H${i}`, away: `A${i}`, home_score: null as number | null, away_score: null as number | null, live: null }))
+  return {
+    id: day, day, title: `Paddy Power World Darts Championship ${title}`, venue: null, description: null,
+    sessions: [
+      ...(afternoon ? [{ name: 'afternoon' as const, start: `${day}T12:30:00.000Z`, matches: ms(afternoon) }] : []),
+      { name: 'evening' as const, start: `${day}T${eveningStart}:00.000Z`, matches: ms(evening) },
+    ],
+  }
+}
+const shown = (d: ReturnType<typeof open>, at: string) => wallSession([d], new Date(at))?.session.name ?? null
+
+describe('Dart: Zeitfenster der Wand passt sich der Runde an', () => {
+  // Sonntag, 27.12.2026: drei Spiele bis vier Sätze
+  const r3 = open('2026-12-27', 'Round 3 Day 1', 3, 3)
+  it('Nachmittag bleibt nach 17 Uhr, solange gespielt wird, danach kommt der Abend', () => {
+    expect(shown(r3, '2026-12-27T15:30:00Z')).toBe('afternoon')
+    expect(shown(r3, '2026-12-27T16:20:00Z')).toBe('afternoon')
+    expect(shown(r3, '2026-12-27T17:00:00Z')).toBe('evening')
+  })
+  it('Abend bleibt nach 23 Uhr und über Mitternacht, solange gespielt wird', () => {
+    expect(shown(r3, '2026-12-27T22:30:00Z')).toBe('evening')
+    expect(shown(r3, '2026-12-27T23:10:00Z')).toBe('evening')
+    expect(nextSession([r3], new Date('2026-12-27T23:10:00Z'))?.session.name).toBe('evening')
+    expect(shown(r3, '2026-12-27T23:30:00Z')).toBeNull()
+  })
+  it('sind alle Ergebnisse da, verschwindet die Kachel nach 23 Uhr', () => {
+    const d = structuredClone(r3)
+    for (const m of d.sessions[1].matches) Object.assign(m, { home_score: 4, away_score: 1 })
+    expect(shown(d, '2026-12-27T21:30:00Z')).toBe('evening')
+    expect(shown(d, '2026-12-27T22:30:00Z')).toBeNull()
+  })
+  it.each([
+    ['Runde 3', r3, 95],
+    ['Viertelfinale', open('2027-01-01', 'Quarter Finals', 2, 2), 115],
+    ['Halbfinale', open('2027-01-02', 'Semi Finals', 0, 2), 135],
+    ['Finale', open('2027-01-03', 'Final', 0, 1), 155],
+  ])('%s: das erste Spiel hat genug Zeit', (_, d, minutes) => {
+    const s = d.sessions[d.sessions.length - 1]
+    const at = (min: number) => sessionState(d, s, new Date(Date.parse(s.start) + min * 60_000))
+    expect(at(minutes - 1)).toMatchObject({ live: true, now: 0 })
+    expect(at(minutes + 1).now).not.toBe(0)
+  })
+  it('späte Runden stehen im Titel', () => {
+    expect(eventName('Paddy Power World Darts Championship Quarter Finals')).toBe('WM · Viertelfinale')
+    expect(eventName('Paddy Power World Darts Championship Semi Finals')).toBe('WM · Halbfinale')
+    expect(eventName('Paddy Power World Darts Championship Final')).toBe('WM · Finale')
+    expect(eventName('Paddy Power World Darts Championship Round 3 Day 1')).toBe('WM · 3. Runde')
+    expect(eventName('Betfred World Matchplay Day 7')).toBe('World Matchplay · Tag 7')
   })
 })

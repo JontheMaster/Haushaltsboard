@@ -4,7 +4,7 @@
 //   POST { action: 'refresh' } + x-cron-key   (Cron darts-refresh, alle 5 Min tagsüber: heute immer, die nächsten Tage stündlich)
 // Nationalität der Spieler (15.12.2026): searchplayers.php, pro Name einmal in darts_players gemerkt (unbekannt: nach 7 Tagen neu).
 // verify_jwt aus, Schutz über push_config.cron_key. Keine Geheimnisse nötig.
-import { setsToWin } from '../_shared/dartsFormat.ts'
+import { toWin, wmStart } from '../_shared/dartsFormat.ts'
 import { adminClient } from '../_shared/http.ts'
 
 const db = adminClient()
@@ -41,9 +41,12 @@ const addDays = (day: string, n: number) => {
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)
 }
 
-/** „1900 GMT“ / „19:00 BST“ an einem Tag → UTC-Zeitpunkt (GMT = UTC, BST = UTC+1) */
-function startOf(day: string, text: string): string | null {
-  const m = text.match(/\b(\d{1,2})[:.]?(\d{2})\s*(GMT|BST|UK)?\b/i)
+/**
+ * „1900 GMT“ / „19:00 BST“ an einem Tag → UTC-Zeitpunkt (GMT = UTC, BST = UTC+1). `prose` = Fließtext der Beschreibung:
+ * dort zählt nur eine Zahl mit Zeitzone, sonst würde aus „The 2026 World Matchplay“ 20:26 Uhr (27.12.2026).
+ */
+function startOf(day: string, text: string, prose = false): string | null {
+  const m = text.match(prose ? /\b(\d{1,2})[:.]?(\d{2})\s*(GMT|BST|UK)\b/i : /\b(\d{1,2})[:.]?(\d{2})\s*(GMT|BST|UK)?\b/i)
   if (!m) return null
   const offset = m[3]?.toUpperCase() === 'BST' ? 1 : 0
   const [y, mo, d] = day.split('-').map(Number)
@@ -94,7 +97,8 @@ function matchOf(line: string): Match | null {
 function settleScores(sessions: Session[], need: number | null) {
   const done = sessions.flatMap((s) => s.matches).filter((m) => m.home_score !== null && m.away_score !== null && m.home_score !== m.away_score)
   const counts = new Map<number, number>()
-  for (const m of done) {
+  // knappe Ergebnisse (13-12) zählen nicht mit: beim World Matchplay entstehen sie in der Verlängerung
+  for (const m of done.filter((x) => Math.abs(x.home_score! - x.away_score!) > 1)) {
     const w = Math.max(m.home_score!, m.away_score!)
     counts.set(w, (counts.get(w) ?? 0) + 1)
   }
@@ -129,19 +133,20 @@ function sessionsOf(day: string, result: string, description: string, title: str
     if (!m) continue
     if (!current) {
       // keine Überschrift: eine Session, Beginn aus der Beschreibung („Monday December 14 (1900 GMT)“)
-      current = { name: 'session', start: startOf(day, description), matches: [] }
+      current = { name: 'session', start: startOf(day, description, true), matches: [] }
       sessions.push(current)
     }
     if (!m.n) m.n = current.matches.length + 1
     current.matches.push(m)
   }
-  settleScores(sessions, setsToWin(title, description))
+  settleScores(sessions, toWin(title, description))
   // Session ohne Überschrift: nach der Uhrzeit benennen (vor 17 Uhr britisch = Nachmittag)
   for (const s of sessions) {
     if (s.name !== 'session') continue
     const hour = s.start ? new Date(s.start).getUTCHours() : 19
     s.name = hour < 16 ? 'afternoon' : 'evening'
   }
+  for (const s of sessions) s.start ??= startOf(day, wmStart(title, s.name === 'afternoon') ?? '')
   return sessions
 }
 
@@ -186,12 +191,14 @@ async function refresh() {
   const now = new Date()
   const today = berlinDay(now)
   // heute bei jedem Lauf (alle 5 Min), die nächsten Tage nur einmal pro Stunde
-  const days = [today, ...(now.getUTCMinutes() < 5 ? Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i + 1)) : [])]
+  // nach Mitternacht auch noch den Vortag: lange Abende (ab Runde 3) enden manchmal erst dann
+  const lateNight = berlinDay(new Date(now.getTime() - 3 * 3600_000)) !== today
+  const days = [...(lateNight ? [addDays(today, -1)] : []), today, ...(now.getUTCMinutes() < 5 ? Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(today, i + 1)) : [])]
   let saved = 0
   for (const day of days) {
     // TheSportsDB liefert über Cloudflare mit max-age=14400 aus: ohne eigenen Zusatz bekamen wir bis zu 4 Std alte Ergebnisse
     // (16.12.2026: drei Spiele fertig, im Board noch keins). Für heute darum pro Minute eine eigene Adresse.
-    const fresh = day === today ? `&_=${Math.floor(now.getTime() / 60_000)}` : ''
+    const fresh = day <= today ? `&_=${Math.floor(now.getTime() / 60_000)}` : ''
     const res = await fetch(`${API}?d=${day}&s=Darts${fresh}`, { signal: AbortSignal.timeout(10_000) })
     if (!res.ok) continue
     const data = await res.json().catch(() => null)

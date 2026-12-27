@@ -59,13 +59,15 @@ function DartCard({ current, now, delay, wall }: { current: CurrentSession; now:
   const state = sessionState(day, session, now)
   const live = state.live
   const when =
-    day.day === today ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
+    day.day === today || live ? (session.name === 'afternoon' ? 'Heute Nachmittag' : 'Heute Abend') : `${dayLabel(day.day)} · ${sessionLabel(session)}`
   // Beginn steht einmal oben (16.12.2026, Wunsch Jonathan: nur beim ersten Spiel eine Uhrzeit sah komisch aus)
   // solange es läuft, zählt der Beginn nicht mehr (die Wand-Kachel ist schmal)
   const start = live ? null : sessionStart(session)
-  const sub = [start ? `${when} ab ${start}` : when, roundName(day.description), venueName(day.venue)].filter(Boolean).join(' · ')
+  // die Runde steht ab Runde 2 schon im Titel („WM · 3. Runde“)
+  const round = /Runde|finale/i.test(eventName(day.title)) ? null : roundName(day.description)
+  const sub = [start ? `${when} ab ${start}` : when, round, venueName(day.venue)].filter(Boolean).join(' · ')
   const nowIndex = state.now
-  const canWatch = day.day === today && (live || startsSoon(session.start, now))
+  const canWatch = live || (day.day === today && startsSoon(session.start, now))
   return (
     <section className={`hb-tile hb-dart ${wall ? 'is-wall' : ''}`} style={{ animationDelay: `${delay}ms` }} aria-label="Dart">
       <DartHead
