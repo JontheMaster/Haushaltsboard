@@ -1,0 +1,146 @@
+/* Kachel „Musik“ (src/modules/spotify/MusicTile.tsx) und Auswahl (MusicPicker.tsx) */
+/* an der Wand liegen unten die Punkte des Stapels */
+.hb-music.is-wall {
+  padding-bottom: var(--space-5);
+}
+.hb-music-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.hb-music-row,
+.hb-music-pick,
+.hb-music-now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+}
+.hb-music-row {
+  min-height: 60px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.hb-music-row:active {
+  background: var(--surface-sunken);
+  transform: scale(0.98);
+}
+.hb-music-row:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.hb-music-row:disabled {
+  cursor: default;
+}
+.hb-music-row:disabled:not(.is-busy) {
+  opacity: 0.55;
+}
+.hb-music-row.is-busy .hb-music-cover {
+  animation: hb-music-wait 1.2s ease-in-out infinite;
+}
+@keyframes hb-music-wait {
+  50% {
+    opacity: 0.5;
+  }
+}
+.hb-music-now {
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+}
+.hb-music-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--surface-sunken);
+}
+.hb-music-cover.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+}
+.hb-music-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.hb-music-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 16px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+.hb-music-sub,
+.hb-music-ours {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.hb-music-ours {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.hb-music-play {
+  --np: var(--accent);
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+/* Auswahl des Lautsprechers über die ganze Breite */
+.hb-music-where {
+  display: flex;
+  width: 100%;
+}
+.hb-music-where button {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hb-music-pick {
+  min-height: 56px;
+}
+.hb-music-pick .hb-icon-btn {
+  flex: none;
+}
+.hb-music-heart.is-on {
+  color: var(--accent);
+}
+.hb-music-heart.is-on svg {
+  fill: currentColor;
+}
+.hb-music-check.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

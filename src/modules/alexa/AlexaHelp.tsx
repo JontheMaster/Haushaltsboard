@@ -104,6 +104,16 @@ const GROUPS: { title: string; intent: string; hint?: string; examples: Example[
       { say: 'weiterschauen', does: 'dasselbe, kurz' },
     ],
   },
+  {
+    title: 'Unsere Playlist',
+    intent: 'PlaylistSpielen',
+    hint: 'Spielt die Playlist mit dem Herz aus der Kachel „Musik“ über Spotify. Ohne Ort läuft sie auf dem Standard-Lautsprecher (der mit dem Stern). Mit Ort muss der Lautsprecher in der Kachel ausgewählt sein. Zum Stoppen reicht „Alexa, stopp“.',
+    examples: [
+      { say: 'spiel unsere Playlist', does: 'startet auf dem Standard-Lautsprecher' },
+      { say: 'spiel unsere Playlist überall', does: 'Wohnzimmer und Schlafzimmer zusammen' },
+      { say: 'mach unsere Musik an', does: 'dasselbe, andere Worte' },
+    ],
+  },
 ]
 
 /** Alexa: was man sagen kann, mit allen eingestellten Sätzen. Ein- und ausschalten geht über die Alexa-App. */

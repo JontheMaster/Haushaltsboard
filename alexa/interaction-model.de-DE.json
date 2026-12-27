@@ -362,6 +362,47 @@
           ]
         },
         {
+          "name": "PlaylistSpielen",
+          "slots": [
+            {
+              "name": "ort",
+              "type": "MUSIK_ORT"
+            }
+          ],
+          "samples": [
+            "spiel unsere playlist",
+            "spiele unsere playlist",
+            "spiel unsere playlist ab",
+            "spiele unsere playlist ab",
+            "starte unsere playlist",
+            "mach unsere playlist an",
+            "unsere playlist",
+            "spiel unsere musik",
+            "spiele unsere musik",
+            "spiel unsere musik ab",
+            "mach unsere musik an",
+            "starte unsere musik",
+            "unsere musik",
+            "wir wollen unsere playlist hören",
+            "wir wollen unsere musik hören",
+            "es ist zeit für unsere playlist",
+            "es ist zeit für unsere musik",
+            "spiel unsere lieder",
+            "spiele unsere lieder",
+            "spiel unsere playlist {ort}",
+            "spiele unsere playlist {ort}",
+            "spiel unsere playlist {ort} ab",
+            "spiel {ort} unsere playlist",
+            "spiele {ort} unsere playlist",
+            "mach unsere playlist {ort} an",
+            "starte unsere playlist {ort}",
+            "mach {ort} unsere playlist an",
+            "spiel unsere musik {ort}",
+            "spiele unsere musik {ort}",
+            "spiel {ort} unsere musik"
+          ]
+        },
+        {
           "name": "AMAZON.HelpIntent",
           "samples": [
             "was kann ich sagen",
@@ -458,6 +499,49 @@
               "name": {
                 "value": "Leviona",
                 "synonyms": []
+              }
+            }
+          ]
+        },
+        {
+          "name": "MUSIK_ORT",
+          "values": [
+            {
+              "name": {
+                "value": "Wohnzimmer",
+                "synonyms": [
+                  "im wohnzimmer",
+                  "wohnbereich",
+                  "im wohnbereich",
+                  "nur im wohnzimmer",
+                  "nur im wohnbereich",
+                  "auf dem echo spot"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Schlafzimmer",
+                "synonyms": [
+                  "im schlafzimmer",
+                  "nur im schlafzimmer",
+                  "auf dem echo dot"
+                ]
+              }
+            },
+            {
+              "name": {
+                "value": "Überall",
+                "synonyms": [
+                  "beide",
+                  "auf beiden",
+                  "in beiden zimmern",
+                  "in beiden räumen",
+                  "in der ganzen wohnung",
+                  "auf allen echos",
+                  "im wohnzimmer und schlafzimmer",
+                  "im wohnzimmer und im schlafzimmer"
+                ]
               }
             }
           ]

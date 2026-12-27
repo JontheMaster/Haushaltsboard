@@ -14,6 +14,7 @@
 @import './styles/playstation.css';
 @import './styles/dominion.css';
 @import './styles/remember.css';
+@import './styles/music.css';
 
 @utility shadow-tile {
   box-shadow: var(--shadow-tile);

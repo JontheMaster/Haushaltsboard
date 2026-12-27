@@ -12,6 +12,10 @@ export type Playing = {
   progressMs: number
   durationMs: number
   device: string | null
+  /** Woraus gespielt wird, z. B. die Playlist (Spotify-URI) */
+  context?: string | null
+  /** Diese Anmeldung darf auch steuern (Pause, weiter) */
+  canControl?: boolean
   /** Zeitpunkt der Antwort (ms), ab da läuft der Fortschritt im Browser weiter */
   at: number
 }
@@ -45,4 +49,9 @@ const poller = createPoller<Playing[]>(
  */
 export function useNowPlaying(active = true): Playing[] {
   return poller.use(active) ?? []
+}
+
+/** Nach einem Befehl (Playlist starten, Pause) gleich nachsehen; Spotify braucht dafür ein paar Sekunden */
+export function refreshNowPlaying() {
+  for (const ms of [1200, 4500]) setTimeout(() => poller.refresh(), ms)
 }

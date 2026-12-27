@@ -1,13 +1,15 @@
-import { ArrowLeft, Music, Unlink } from 'lucide-react'
+import { ArrowLeft, ListMusic, Music, Unlink } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Badge } from '../../components/Badge'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { useMembers } from '../../lib/members'
 import { supabase } from '../../lib/supabase'
+import { MusicPicker } from './MusicPicker'
+import { useMusicConfig } from './musicStore'
 import { NowPlayingHeader } from './NowPlaying'
 
-type Status = { configured: boolean; connected: string[] }
+type Status = { configured: boolean; connected: string[]; canPlay: string[] }
 
 // Rückmeldung der Spotify-Anmeldung (?spotify=… in der Adresse)
 const RESULT_TEXT: Record<string, string> = {
@@ -67,6 +69,11 @@ export function SpotifyPage({ onBack, notice }: { onBack: () => void; notice?: s
   }
 
   const mine = !!status?.connected.includes(me.id)
+  // Anmeldung von vor dem 27.12.2026: darf nur lesen, nicht abspielen
+  const readOnly = mine && !status?.canPlay.includes(me.id)
+  const music = useMusicConfig()
+  const [picker, setPicker] = useState(false)
+  const ours = music.playlists.find((p) => p.uri === music.ours)
   const people = members.filter((m) => !m.is_board)
 
   return (
@@ -75,7 +82,7 @@ export function SpotifyPage({ onBack, notice }: { onBack: () => void; notice?: s
         <button type="button" className="hb-icon-btn" aria-label="Zurück" onClick={onBack}>
           <Icon icon={ArrowLeft} size={22} />
         </button>
-        <h2 className="flex-1 font-display text-title text-ink">Spotify</h2>
+        <h2 className="flex-1 font-display text-title text-ink">Musik</h2>
       </div>
 
       <p className="text-body text-ink-muted">
@@ -101,7 +108,7 @@ export function SpotifyPage({ onBack, notice }: { onBack: () => void; notice?: s
             <div key={m.id} className="flex items-center gap-2">
               <span className="flex-1 text-body text-ink">{m.name}</span>
               {status.connected.includes(m.id) ? (
-                <Badge tone="success">Verbunden</Badge>
+                <Badge tone="success">{status.canPlay.includes(m.id) ? 'Verbunden' : 'Verbunden, nur Anzeige'}</Badge>
               ) : (
                 <span className="text-label text-ink-muted">Nicht verbunden</span>
               )}
@@ -109,6 +116,29 @@ export function SpotifyPage({ onBack, notice }: { onBack: () => void; notice?: s
           ))}
         </section>
       )}
+
+      {readOnly && (
+        <section className="hb-tile hb-tile-static gap-3 p-4">
+          <p className="text-body text-ink">Damit das Board Musik starten darf, verbinde dein Spotify einmal neu. Spotify fragt dich dabei nach den neuen Rechten.</p>
+          <Button variant="primary" size="lg" disabled={busy || !status?.configured} icon={<Icon icon={Music} size={22} />} onClick={connect}>
+            Spotify neu verbinden
+          </Button>
+        </section>
+      )}
+
+      {status && status.connected.length > 0 && (
+        <section className="hb-tile hb-tile-static gap-3 p-4">
+          <h3 className="font-semibold text-ink">Playlists und Lautsprecher</h3>
+          <p className="text-label text-ink-muted">
+            {ours ? `Eure Playlist ist „${ours.name}“. ` : 'Ihr habt noch keine Playlist als eure markiert. '}
+            Sie startet mit „Alexa, sag unserem Haushalt, spiel unsere Playlist“.
+          </p>
+          <Button icon={<Icon icon={ListMusic} size={20} />} onClick={() => setPicker(true)}>
+            Playlists auswählen
+          </Button>
+        </section>
+      )}
+      {picker && <MusicPicker config={music} onClose={() => setPicker(false)} />}
 
       {status &&
         (mine ? (

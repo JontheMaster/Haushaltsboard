@@ -6,6 +6,8 @@ import { addItems, parseItems } from '../_shared/bring.ts'
 import { adminClient } from '../_shared/http.ts'
 import { berlinHHMM, startTimer, type TimerAction } from '../_shared/timers.ts'
 import { playOnTv } from '../_shared/movieOffers.ts'
+import { PLAY_ERRORS, playPlaylist } from '../_shared/spotify.ts'
+import { musicConfig, speakerFor } from '../_shared/spotifyConfig.ts'
 
 const db = adminClient()
 const TZ = 'Europe/Berlin'
@@ -414,6 +416,26 @@ async function watchSeries(): Promise<Response> {
   return speak(`Okay, ${r.title} kommt. ${r.service} startet gleich auf dem Fernseher.${press}`)
 }
 
+// ───────── Musik (27.12.2026) ─────────
+
+/**
+ * „Spiel unsere Playlist (im Wohnzimmer / überall)“: startet die Playlist mit dem Herz aus der Kachel „Musik“ über Spotify
+ * auf dem Standard-Lautsprecher bzw. dem genannten. Alexa selbst spielt dabei nichts ab, das macht Spotify Connect.
+ */
+async function playOurs(slots: Record<string, Slot> | undefined): Promise<Response> {
+  const { data: mod } = await db.from('modules').select('enabled, config').eq('id', 'spotify').maybeSingle()
+  if (mod && !mod.enabled) return speak('Musik ist im Board ausgeschaltet.')
+  const config = musicConfig(mod?.config)
+  const list = config.playlists.find((p) => p.uri === config.ours)
+  if (!list) return speak('Ihr habt noch keine Playlist als eure markiert. Tippt im Board in der Kachel Musik auf das Herz.')
+  const said = slotText(slots?.ort)
+  const speaker = speakerFor(config.speakers, said)
+  if (!speaker) return speak(said ? `Den Lautsprecher ${said} habt ihr im Board nicht ausgewählt.` : 'Wählt im Board zuerst einen Lautsprecher aus.')
+  const r = await playPlaylist(db, list, speaker, config.shuffle)
+  if (!r.ok) return speak(PLAY_ERRORS[r.reason])
+  return speak('Okay, eure Playlist kommt.')
+}
+
 // ───────── Handler ─────────
 
 Deno.serve(async (req) => {
@@ -474,6 +496,8 @@ Deno.serve(async (req) => {
         return await watchDarts()
       case 'SerieSchauen':
         return await watchSeries()
+      case 'PlaylistSpielen':
+        return await playOurs(r.intent.slots)
       case 'AMAZON.HelpIntent':
         return speak(
           'Sag einfach, was ansteht, zum Beispiel: wir müssen morgen den Müll rausbringen. Oder was fehlt: wir brauchen Milch. Oder frag: was steht heute an?',

@@ -74,6 +74,7 @@ import { SpotifyPage } from './spotify/SpotifyPage'
 import { CalendarTile } from './calendar/CalendarTile'
 import { ClockWeatherTile } from './clock-weather/ClockWeatherTile'
 import { ShoppingTile } from './shopping/ShoppingTile'
+import { MusicTile } from './spotify/MusicTile'
 import { NowPlayingHeader, NowPlayingTile } from './spotify/NowPlaying'
 import { TodosTile } from './todos/TodosTile'
 import { WeatherCurveTile } from './clock-weather/WeatherCurveTile'
@@ -174,17 +175,19 @@ export const MODULES: ModuleDef[] = [
     useShow: useMorningBoard,
     phoneTiles: [{ id: 'tafel', title: 'Abfahrten-Tafel', description: 'Abfahrten ab zuhause, immer', icon: TrainFront, Tile: DeparturesBoardTile }],
   },
-  // Spotify: nur sichtbar, solange etwas läuft (Kopfzeile statt fester Kachel)
+  // Spotify: „Läuft gerade“ in der Kopfzeile nur, solange etwas läuft; dazu die Kachel „Musik“ (Playlists auf dem Echo starten),
+  // an der Wand im Stapel auf dem Wetter
   {
     id: 'spotify',
-    title: 'Läuft gerade',
-    description: 'Was bei euch auf Spotify läuft',
+    title: 'Musik',
+    description: 'Was auf Spotify läuft, und eure Playlists auf dem Echo starten',
     icon: Music,
     phase: 5,
     sizes: ['m'],
     Tile: NowPlayingTile,
     Header: NowPlayingHeader,
     Settings: SpotifyPage,
+    phoneTiles: [{ id: 'playlists', title: 'Musik', description: 'Eure Playlists auf dem Echo starten, Pause und weiter', icon: Music, Tile: MusicTile }],
   },
   // Wochenrückblick: sonntags ab Nachmittag als Karte oben (wie Essen), Antippen öffnet den Rückblick; Push pro Person
   {
@@ -384,11 +387,11 @@ export const MODULE_BY_ID = new Map(MODULES.map((m) => [m.id, m]))
 // Standard-Layout an der Wand (Phase 1 fest, Bearbeiten-Modus kommt in Phase 2).
 // Uhr und Wetter steht an der Wand immer als Kopfzeile, nicht im Raster.
 // Termine am größten (links), daneben Todos und Einkauf als Stapel (wischen), rechts das Wetter über den Tag
-// (Entscheidung Jonathan 8.10.2026; vorher Todos und Einkauf nebeneinander)
+// (Entscheidung Jonathan 8.10.2026; vorher Todos und Einkauf nebeneinander), darunter im Stapel die Musik (27.12.2026)
 export const DEFAULT_WALL_LAYOUT: LayoutTile[] = [
   { module: 'kalender', size: 'l' },
   { module: 'todos', size: 's', stack: ['einkauf'] },
-  { module: 'uhr-wetter.kurve', size: 's' },
+  { module: 'uhr-wetter.kurve', size: 's', stack: ['spotify.playlists'] },
 ]
 
 // Standard am Handy, pro Person änderbar („Startseite anpassen“). Kacheln stehen untereinander.
