@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { setsToWin } from '../../../supabase/functions/_shared/dartsFormat.ts'
 import { berlinDay, berlinHHMM, berlinTime } from '../../lib/time'
 import { supabase } from '../../lib/supabase'
 
@@ -57,15 +58,16 @@ function load() {
 /**
  * Die Quelle trägt Endergebnisse oft erst spät ein und schreibt ein fertiges Spiel noch als „v“ mit Satzstand
  * (16.12.2026: Humphries 3:0 Sätze stand noch als laufend da, Springer spielte schon). Wie viele Sätze zum Sieg
- * nötig sind, zeigen die fertigen Spiele derselben Session (sonst desselben Tages); erreicht der Satzstand das,
+ * nötig sind, steht bei der WM über die Runde fest (`setsToWin`), sonst zeigen es die fertigen Spiele derselben Session (sonst desselben Tages); erreicht der Satzstand das,
  * gilt das Spiel als beendet.
  */
 export function settleByLive(day: DartDay): DartDay {
+  const format = setsToWin(day.title, day.description)
   const dayTarget = winTarget(day.sessions.flatMap((s) => s.matches))
   return {
     ...day,
     sessions: day.sessions.map((s) => {
-      const need = winTarget(s.matches) ?? dayTarget
+      const need = format ?? winTarget(s.matches) ?? dayTarget
       if (!need) return s
       return {
         ...s,
@@ -224,6 +226,9 @@ export function currentMatch(s: DartSession): number {
  * (Legs) 5 Min pro Leg + 10. Bewusst großzügig: nur eine Grenze, keine Uhrzeit, die angezeigt wird.
  */
 const MIN_PER_SET = 18
+/** ab Runde 3 (4+ Sätze zum Sieg) mehr Zeit pro Satz und Reserve: am 27.12.2026 lief Spiel 1 nach 90 Min noch */
+const LONG_MIN_PER_SET = 20
+const LONG_BUFFER = 15
 const MIN_PER_LEG = 5
 /** ohne fertiges Spiel: so viele Sätze zum Sieg (WM-Auftakt) bzw. Legs */
 const DEFAULT_SETS = 3
@@ -251,9 +256,10 @@ export function sessionState(day: DartDay, s: DartSession, now: Date): SessionSt
   const first = currentMatch(s)
   if (elapsedMin < 0 || first < 0) return idle
   const sets = /world darts championship/i.test(day.title)
-  const need = winTarget(s.matches) ?? winTarget(day.sessions.flatMap((x) => x.matches)) ?? (sets ? DEFAULT_SETS : DEFAULT_LEGS)
-  const maxMatch = sets ? need * MIN_PER_SET : need * MIN_PER_LEG + 10
-  const byTime = Math.floor(elapsedMin / maxMatch)
+  const need = setsToWin(day.title, day.description) ?? winTarget(s.matches) ?? winTarget(day.sessions.flatMap((x) => x.matches)) ?? (sets ? DEFAULT_SETS : DEFAULT_LEGS)
+  const long = sets && need > 3
+  const maxMatch = long ? need * LONG_MIN_PER_SET : sets ? need * MIN_PER_SET : need * MIN_PER_LEG + 10
+  const byTime = Math.max(0, Math.floor((elapsedMin - (long ? LONG_BUFFER : 0)) / maxMatch))
   const current = Math.max(first, byTime)
   const over = new Set(s.matches.map((m, i) => (i < current && m.home_score === null ? i : -1)).filter((i) => i >= 0))
   if (current >= s.matches.length) return { live: false, now: -1, over }

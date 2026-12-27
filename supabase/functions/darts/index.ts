@@ -4,6 +4,7 @@
 //   POST { action: 'refresh' } + x-cron-key   (Cron darts-refresh, alle 5 Min tagsüber: heute immer, die nächsten Tage stündlich)
 // Nationalität der Spieler (15.12.2026): searchplayers.php, pro Name einmal in darts_players gemerkt (unbekannt: nach 7 Tagen neu).
 // verify_jwt aus, Schutz über push_config.cron_key. Keine Geheimnisse nötig.
+import { setsToWin } from '../_shared/dartsFormat.ts'
 import { adminClient } from '../_shared/http.ts'
 
 const db = adminClient()
@@ -88,8 +89,9 @@ function matchOf(line: string): Match | null {
  * Die Quelle schreibt laufende Spiele manchmal schon mit Stand statt mit „v“ („Jack Drayton 2-2 Jeffrey de Graaf (…)“,
  * 20.12.2026). Ein Stand gilt nur als Ergebnis, wenn eine Seite die Satzzahl erreicht hat, die die anderen fertigen Spiele
  * des Tages haben (bzw. bei Gleichstand nie); sonst ist es der Zwischenstand eines laufenden Spiels.
+ * Bei der WM steht die Satzzahl über die Runde fest (`need`, 27.12.2026: ab Runde 3 vier statt drei Sätze).
  */
-function settleScores(sessions: Session[]) {
+function settleScores(sessions: Session[], need: number | null) {
   const done = sessions.flatMap((s) => s.matches).filter((m) => m.home_score !== null && m.away_score !== null && m.home_score !== m.away_score)
   const counts = new Map<number, number>()
   for (const m of done) {
@@ -97,7 +99,7 @@ function settleScores(sessions: Session[]) {
     counts.set(w, (counts.get(w) ?? 0) + 1)
   }
   // häufigste Siegzahl (bei Gleichstand die größere)
-  const target = [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null
+  const target = need ?? [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? null
   for (const m of sessions.flatMap((s) => s.matches)) {
     if (m.home_score === null || m.away_score === null) continue
     const tie = m.home_score === m.away_score
@@ -110,7 +112,7 @@ function settleScores(sessions: Session[]) {
 }
 
 /** strResult (und zur Not die Beschreibung) in Sessions zerlegen */
-function sessionsOf(day: string, result: string, description: string): Session[] {
+function sessionsOf(day: string, result: string, description: string, title: string): Session[] {
   const sessions: Session[] = []
   let current: Session | null = null
   for (const raw of result.split(/\r?\n/)) {
@@ -133,7 +135,7 @@ function sessionsOf(day: string, result: string, description: string): Session[]
     if (!m.n) m.n = current.matches.length + 1
     current.matches.push(m)
   }
-  settleScores(sessions)
+  settleScores(sessions, setsToWin(title, description))
   // Session ohne Überschrift: nach der Uhrzeit benennen (vor 17 Uhr britisch = Nachmittag)
   for (const s of sessions) {
     if (s.name !== 'session') continue
@@ -207,7 +209,7 @@ async function refresh() {
         title: (e.strEvent ?? 'Dart').trim(),
         venue: e.strVenue ?? null,
         description: description.slice(0, 200),
-        sessions: sessionsOf(day, e.strResult ?? '', e.strDescriptionEN ?? '').map((s) => {
+        sessions: sessionsOf(day, e.strResult ?? '', e.strDescriptionEN ?? '', e.strEvent ?? '').map((s) => {
           for (const m of s.matches) names.add(m.home).add(m.away)
           return s
         }),
