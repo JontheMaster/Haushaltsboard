@@ -15,6 +15,29 @@ export type WidgetGame = {
   score: string | null
   /** „ProA“, „WM · 3. Runde“ */
   comp: string
+  /** eure Mannschaft (Farben im gezeichneten Widget); null bei Dart und fremden Spielen */
+  team: 'de' | 'bayern' | 'nuernberg' | 'bayreuth' | null
+  /** Ergebnis bzw. Zwischenstand aus Sicht eurer Mannschaft */
+  result: 'won' | 'lost' | 'draw' | null
+}
+
+const TEAMS: Partial<Record<FollowKey, { team: NonNullable<WidgetGame['team']>; name: RegExp }>> = {
+  'fb-de': { team: 'de', name: /^deutschland/i },
+  'bb-de': { team: 'de', name: /^deutschland/i },
+  'fb-bayern': { team: 'bayern', name: /bayern/i },
+  'bb-nuernberg': { team: 'nuernberg', name: /nürnberg/i },
+  'bb-bayreuth': { team: 'bayreuth', name: /bayreuth/i },
+}
+
+/** Für wen seid ihr, und wie steht es für die Mannschaft? */
+function ourSide(g: Row, follow: string[]): Pick<WidgetGame, 'team' | 'result'> {
+  const key = FOLLOW_KEYS.find((k) => TEAMS[k] && follow.includes(k) && g.follows.includes(k))
+  const ours = key && TEAMS[key]
+  if (!ours) return { team: null, result: null }
+  const home = ours.name.test(teamName(g, g.home))
+  if (g.status === 'pre' || g.home_score === null || g.away_score === null) return { team: ours.team, result: null }
+  const lead = (g.home_score - g.away_score) * (home ? 1 : -1)
+  return { team: ours.team, result: lead > 0 ? 'won' : lead < 0 ? 'lost' : 'draw' }
 }
 
 /** Spalten aus sport_games, die hier gebraucht werden */
@@ -72,6 +95,7 @@ export function widgetGames(games: Row[], follow: string[], darts: DartDay[], no
       title: `${teamName(g, g.home)} – ${teamName(g, g.away)}`,
       score: g.status === 'pre' || g.home_score === null || g.away_score === null ? null : `${g.home_score}:${g.away_score}`,
       comp: g.comp,
+      ...ourSide(g, follow),
       rank: Math.min(...g.follows.map((f) => FOLLOW_KEYS.indexOf(f)), 98),
     })
   }
@@ -93,6 +117,8 @@ export function widgetGames(games: Row[], follow: string[], darts: DartDay[], no
         title: m ? `${lastName(m.home)} – ${lastName(m.away)}` : `Dart-${eventName(day.title).replace(' · ', ', ')}`,
         score: m?.live ? `${m.live.home}:${m.live.away}` : null,
         comp: eventName(day.title),
+        team: null,
+        result: null,
         rank: 99,
       })
     }

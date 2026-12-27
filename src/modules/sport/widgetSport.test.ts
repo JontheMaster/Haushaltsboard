@@ -99,3 +99,16 @@ describe('Sport im Widget', () => {
     expect(['Raymond van Barneveld', 'Mike De Decker', 'Luke Littler', 'Cher'].map(lastName)).toEqual(['van Barneveld', 'De Decker', 'Littler', 'Cher'])
   })
 })
+
+describe('eure Mannschaft', () => {
+  const one = (o: Partial<SportGame>, f = follow) => widgetGames([game(o)], f, [], now)[0]
+  it('weiß, wie es für euch steht, daheim und auswärts', () => {
+    expect(one({})).toMatchObject({ team: 'nuernberg', result: 'lost' })
+    expect(one({ home: team('488', 'MLP Academics Heidelberg'), away: team('447', 'Nürnberg Falcons') })).toMatchObject({ result: 'won' })
+    expect(one({ home_score: 60, away_score: 60 })).toMatchObject({ result: 'draw' })
+  })
+  it('hat vor dem Spiel noch kein Ergebnis und bei fremden Teams keine Farben', () => {
+    expect(one({ status: 'pre', start_at: '2026-12-27T19:00:00Z' })).toMatchObject({ team: 'nuernberg', result: null })
+    expect(one({ follows: ['turnier'] }, ['turnier'])).toMatchObject({ team: null, result: null })
+  })
+})

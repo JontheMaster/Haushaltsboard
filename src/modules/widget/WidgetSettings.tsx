@@ -14,7 +14,7 @@ const LOOKS = [
   {
     word: 'haus',
     title: 'Unser Haus',
-    text: 'Fenster leuchten, wenn etwas läuft: Ast, Musik, Fernseher, Waschmaschine, Kochen. Dazu das Auto auf dem Heimweg und laufende Spiele.',
+    text: 'Fenster leuchten, wenn etwas läuft: Ast, Musik, Fernseher, Waschmaschine, Kochen. Im Garten steht, was ansteht: Mülltonne, Einkaufstaschen, Tor oder Korb am Spieltag.',
     size: 'am schönsten groß',
     w: 338,
     h: 354,
@@ -22,7 +22,7 @@ const LOOKS = [
   {
     word: 'bogen',
     title: 'Tagesbogen',
-    text: 'Dein Tag von 6 bis 24 Uhr mit Sonne oder Mond, Terminen, Essen und Spielen als Punkten.',
+    text: 'Dein Tag von 6 bis 24 Uhr mit Sonne oder Mond, Terminen, Essen und Spielen als Punkten, über einer Landschaft mit dem Wetter von draußen.',
     size: 'am schönsten mittel',
     w: 338,
     h: 158,
@@ -30,7 +30,7 @@ const LOOKS = [
   {
     word: 'foto',
     title: 'Foto des Tages',
-    text: 'Jeden Tag ein anderes Bild und dein nächster Termin. Nur Fotos, die auch im Besuchsmodus erlaubt sind.',
+    text: 'Jeden Tag ein anderes Bild und dein nächster Termin, bei Regen oder Schnee fällt es über das Foto. Nur Fotos, die auch im Besuchsmodus erlaubt sind.',
     size: 'mittel oder groß',
     w: 338,
     h: 158,
@@ -140,6 +140,10 @@ export function WidgetSettings({ onBack }: { onBack: () => void }) {
             </li>
           ))}
         </ul>
+        <p className="text-label text-ink-muted">
+          Die Bilder ändern sich von selbst: mit Tageszeit, Wetter, Wind, Mond und Jahreszeit, an Festtagen und Geburtstagen, bei Besuch, im Nachtmodus und wenn
+          bei euch etwas läuft. Bewegte Bilder erlaubt das iPhone in Widgets nicht, dafür sieht das Bild nach jeder Aktualisierung ein bisschen anders aus.
+        </p>
       </section>
 
       <section className="hb-tile hb-tile-static gap-3 p-4">
