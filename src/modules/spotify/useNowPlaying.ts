@@ -51,7 +51,7 @@ export function useNowPlaying(active = true): Playing[] {
   return poller.use(active) ?? []
 }
 
-/** Nach einem Befehl (Playlist starten, Pause) gleich nachsehen; Spotify braucht dafür ein paar Sekunden */
+/** Nach einem Befehl (Playlist starten, Pause) gleich nachsehen; Abstand über 4 s, weil der Server Antworten so lange merkt */
 export function refreshNowPlaying() {
-  for (const ms of [1200, 4500]) setTimeout(() => poller.refresh(), ms)
+  for (const ms of [1200, 5800, 10_500]) setTimeout(() => poller.refresh(), ms)
 }

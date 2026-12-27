@@ -144,3 +144,106 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* ───────── Start an der Wand: Schallplatte fliegt zur Karte „Läuft gerade“ (MusicFlight.tsx) ───────── */
+.hb-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.hb-flight-disc,
+.hb-flight-ring,
+.hb-flight-note {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.hb-flight-disc {
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-lift);
+  will-change: transform;
+}
+.hb-flight-ring {
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-full);
+  opacity: 0;
+}
+/* nur kurz sichtbar, bis die Platte draußen ist (Animation), danach gilt wieder das Cover in der Liste */
+.hb-flight-sleeve {
+  position: absolute;
+  opacity: 0;
+}
+.hb-flight-sleeve .hb-music-cover {
+  width: 100%;
+  height: 100%;
+}
+.hb-flight-note {
+  color: var(--accent);
+  opacity: 0;
+  transform-origin: 0 0;
+}
+/* Rillen und Glanz; die Platte bleibt in beiden Themes dunkel */
+.hb-vinyl {
+  --vinyl: var(--ink);
+  --groove: var(--ink-muted);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background:
+    conic-gradient(from 30deg, transparent 0 8%, rgb(255 255 255 / 0.22) 14%, transparent 20% 58%, rgb(255 255 255 / 0.22) 64%, transparent 70%),
+    repeating-radial-gradient(circle, var(--vinyl) 0 2px, color-mix(in srgb, var(--vinyl) 82%, var(--groove)) 2px 3px);
+  animation: hb-vinyl-spin 1.4s linear infinite;
+}
+:root[data-theme='dark'] .hb-vinyl {
+  --vinyl: var(--surface-sunken);
+}
+.hb-vinyl img,
+.hb-vinyl i {
+  width: 46%;
+  height: 46%;
+  border-radius: var(--radius-full);
+  object-fit: cover;
+  background: var(--accent);
+}
+@keyframes hb-vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* wartet auf Spotify: kleine Noten steigen auf */
+.hb-flight-hum {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--accent);
+  opacity: 0;
+}
+.hb-flight.is-waiting .hb-flight-hum {
+  animation: hb-flight-hum 1.6s var(--ease-out) infinite;
+}
+.hb-flight.is-waiting .hb-flight-hum + .hb-flight-hum {
+  right: auto;
+  left: 0;
+  animation-delay: 0.8s;
+}
+@keyframes hb-flight-hum {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-22px) rotate(12deg);
+  }
+}
+/* neue Karte oben erst zeigen, wenn die Platte landet */
+:root[data-music-flight] .hb-header-slot .hb-np {
+  opacity: 0 !important;
+}

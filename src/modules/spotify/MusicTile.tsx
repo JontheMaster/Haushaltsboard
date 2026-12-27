@@ -6,6 +6,7 @@ import { Tile } from '../../components/Tile'
 import { useDevice } from '../../lib/device'
 import type { TileProps } from '../types'
 import { Cover } from './Cover'
+import { MusicFlight, type Flight } from './MusicFlight'
 import { MusicPicker } from './MusicPicker'
 import { controlMusic, moveMusic, playPlaylist, useCanPlay, useMusicConfig, type Playlist } from './musicStore'
 import { useNowPlaying, type Playing } from './useNowPlaying'
@@ -28,6 +29,7 @@ export function MusicTile({ delay }: TileProps) {
   const [picked, setPicked] = useState<string | null>(null)
   const [starting, setStarting] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [flight, setFlight] = useState<Flight | null>(null)
   const [paused, setPaused] = useState<Playing | null>(null)
 
   // zuerst, was auf euren Lautsprechern läuft
@@ -53,13 +55,20 @@ export function MusicTile({ delay }: TileProps) {
     return () => clearTimeout(t)
   }, [paused])
 
-  async function start(p: Playlist) {
+  async function start(p: Playlist, row: HTMLElement) {
     if (starting) return
     if (!speaker) return setPicker(true)
     setError(null)
     setStarting(p.uri)
+    // an der Wand fliegt eine Schallplatte zur Karte oben rechts
+    const cover = row.querySelector('.hb-music-cover')
+    const key = (flight?.key ?? 0) + 1
+    if (wall && cover && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setFlight({ key, uri: p.uri, image: p.image, from: cover.getBoundingClientRect(), state: 'starting' })
+    }
     const r = await playPlaylist(p.uri, speaker.name)
     setStarting(null)
+    setFlight((f) => (f?.key === key ? { ...f, state: r.ok ? 'ok' : 'failed', okAt: Date.now() } : f))
     if (r.ok) setPaused(null)
     else setError(r.message ?? null)
   }
@@ -135,7 +144,7 @@ export function MusicTile({ delay }: TileProps) {
                         className={`hb-music-row ${starting === p.uri ? 'is-busy' : ''}`}
                         disabled={!!starting || canPlay === false}
                         aria-label={`${p.name} abspielen${speaker ? `, ${speaker.label}` : ''}`}
-                        onClick={() => start(p)}
+                        onClick={(e) => start(p, e.currentTarget)}
                       >
                         <Cover image={p.image} />
                         <span className="hb-music-name">
@@ -156,6 +165,7 @@ export function MusicTile({ delay }: TileProps) {
           )}
         </div>
       </Tile>
+      {flight && <MusicFlight key={flight.key} flight={flight} onDone={() => setFlight(null)} />}
       {picker && <MusicPicker config={config} onClose={() => setPicker(false)} />}
     </>
   )

@@ -66,6 +66,7 @@ Zwei Kurven, vier Dauern. Alles respektiert `prefers-reduced-motion`.
 | Bearbeiten-Modus | Kacheln wackeln kaum sichtbar, gestrichelter accent-Rand | 2,4s Schleife |
 | Schalter | Knopf gleitet und rastet ein | `dur-base`, `ease-spring` |
 | Dringend | Roter Punkt im Badge pulsiert langsam | 1,6s Schleife |
+| Playlist starten (Wand) | Schallplatte rutscht aus dem Cover, fliegt im Bogen zur Karte „Läuft gerade“ und landet dort als Cover | `dur-calm`, Landung `dur-slow`, `ease-spring` |
 | Bildschirmschoner | Fotos blenden weich über, Nachtmodus dimmt langsam | `dur-calm` |
 
 ## Icons
