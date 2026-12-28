@@ -16,7 +16,6 @@ const start = (over: Partial<Watch> = {}): Watch => ({
   since: iso(0),
   at: iso(0),
   live: false,
-  played_s: 0,
   left_s: null,
   ...over,
 })
@@ -27,14 +26,11 @@ describe('applyReport', () => {
     expect(w.left_s).toBe(5400)
     expect(endsAtOf(w, at(5))).toBe(iso(95))
   })
-  it('zählt ohne Stand nur, was wirklich lief: Pause schiebt das Ende', () => {
-    let w = applyReport(start(), { status: 'playing', app: 'netflix' }, 100, at(4))!
-    expect(endsAtOf(w, at(4))).toBe(iso(104))
-    w = applyReport(w, { status: 'playing', app: 'netflix' }, 100, at(9))!
-    w = applyReport(w, { status: 'paused', app: 'netflix' }, 100, at(14))!
-    expect(w.left_s).toBe(90 * 60)
-    w = applyReport(w, { status: 'playing', app: 'netflix' }, 100, at(34))!
-    expect(endsAtOf(w, at(34))).toBe(iso(124))
+  it('schätzt nie: ohne Länge (Netflix) oder ganz ohne Werte (Joyn) keine Endzeit', () => {
+    const w = applyReport(start(), { status: 'playing', app: 'netflix', position_s: 600 }, 100, at(10))!
+    expect(w.left_s).toBeNull()
+    expect(endsAtOf(w, at(10))).toBeNull()
+    expect(applyReport(start({ app: 'joyn' }), { status: 'playing', app: 'joyn' }, 100, at(10))!.left_s).toBeNull()
   })
   it('lässt sich von Werbung und Trailern nicht täuschen', () => {
     const w = applyReport(start(), { status: 'playing', app: 'netflix', position_s: 5, duration_s: 30 }, 100, at(1))!
@@ -65,6 +61,9 @@ describe('cinemaNow', () => {
     const w = start({ tmdb_id: 2, kind: 'tv', live: true, status: 'playing', at: iso(150) })
     expect(now(w, 155, [])?.movieId).toBe('s')
     expect(now(w, 163, [])).toBeNull()
+  })
+  it('Fernseher meldet keine Länge: Kino ja, aber keine Endzeit, auch nicht die geplante', () => {
+    expect(now(start({ live: true, status: 'playing', at: iso(30) }), 31)).toMatchObject({ movieId: 'f', endsAt: null })
   })
   it('zugemacht heißt Schluss, auch wenn der Filmabend noch liefe', () => {
     expect(now(start({ live: true, status: 'stopped', at: iso(30) }), 31)).toBeNull()

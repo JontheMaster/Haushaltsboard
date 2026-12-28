@@ -8,7 +8,7 @@ type NightLike = { movie_id: string; started_at: string; ends_at: string }
 export type Cinema = {
   movieId: string
   startedAt: string
-  /** null = unbekannt (Serie, solange der Fernseher keine Länge meldet) */
+  /** null = unbekannt (der Fernseher meldet keine Länge, z. B. Netflix) */
   endsAt: string | null
   paused: boolean
 }
@@ -21,21 +21,17 @@ const GRACE = 15 * MIN
 
 export function cinemaNow(watch: Watch | null, movies: MovieLike[], nights: NightLike[], playstationSince: string | null, now: number): Cinema | null {
   const m = watch ? movies.find((x) => x.tmdb_id === watch.tmdb_id && x.kind === watch.kind) : undefined
-  const nightOf = (id: string) =>
-    nights.find((n) => n.movie_id === id && Date.parse(n.started_at) <= now + MIN && now - Date.parse(n.started_at) < 12 * 60 * MIN)
   let found: Cinema | null = null
 
   if (watch && m && watch.status !== 'stopped') {
     const at = Date.parse(watch.at)
     const runtime = (m.runtime ?? (m.kind === 'tv' ? 45 : 120)) * MIN
     const alive = watch.live ? now - at < LIVE_MAX_AGE : now - Date.parse(watch.since) < runtime + GRACE
-    // echte Endzeit vom Fernseher, sonst die des Filmabends (Start plus Laufzeit)
+    // nur die echte Endzeit vom Fernseher, sonst keine (nicht schätzen)
     const ends =
       watch.left_s !== null && (watch.status === 'playing' || watch.status === 'paused')
         ? new Date((watch.status === 'paused' ? now : at) + watch.left_s * 1000).toISOString()
-        : m.kind === 'movie'
-          ? (nightOf(m.id)?.ends_at ?? null)
-          : null
+        : null
     if (alive) found = { movieId: m.id, startedAt: watch.since, endsAt: ends, paused: watch.status === 'paused' }
   }
   if (!found) {

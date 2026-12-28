@@ -91,15 +91,24 @@ Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befe
 - Das Board zeigt Hinweise und Fehlertexte seit 28.12.2026 lesbar unter dem Knopf (`WatchPill.tsx`), 15 s lang.
 - RTL: nicht in Joyn, das Board zeigt den Sender ohne Knopf.
 
-## Kinomodus, Hinweise und Startseite (Board-Seite 28.12.2026, Launcher offen)
+## Kinomodus, Hinweise und Startseite (28.12.2026, Board und Launcher fertig)
 
 Alles über den vorhandenen Token (`Authorization: Bearer nfc_…`). Ohne Änderung am Launcher bleibt alles wie bisher.
+
+Stand Launcher (Bericht 28.12.2026): `supports` = watch, notice, notice_wake.
+
+- `watch`: YouTube und ARD melden Stand und Länge, Netflix nur den Stand, Joyn live nichts. Prime, ZDF und Disney+ noch nicht geprüft.
+- `state`: `screen` kommt bei jedem Ein- und Ausschalten, auch wenn ein Timer weckt.
+- `notice`: `ack` direkt nach dem Einblenden; Fernseher aus und `wake: false` → `ok: false` „Fernseher ist aus“.
+- `notice_wake`: mit dem echten Wäsche-Timer getestet (an 15:57:04, aus 16:00:08). Aus geht er bis zu 15 s später als `off_after_s`, bei laufender PS4 bis zu 1 Min; Timer wecken die PS4 nicht.
+- `tv-home`: einmal pro Minute, solange die Startseite vorn ist; OK auf der Serie schickt `movies` `play` mit `current`, bisher nur mit Testdaten geprüft.
+- Timer kommen bis zu 1 Min nach ihrem Ende an: `finished_at` setzt der Cron `finish-timers` einmal pro Minute.
 
 ### Was gerade läuft: `tv` `{ action: 'watch', watch }`
 
 `watch` = `{ status: 'opened' | 'playing' | 'paused' | 'stopped', app, tmdb_id?, kind?: 'movie' | 'show', position_s?, duration_s? }`. Senden bei jedem Wechsel und alle 5 Minuten, solange die App vorn ist. Unbekannte Werte weglassen. Gespeichert in `tv_state.watch`, Rechnung in `_shared/tvWatch.ts` (Tests `src/modules/tv/cinema.test.ts`).
 
-- Endzeit: Länge minus Stand aus der App; ohne Stand zählt die gesehene Zeit (Pausen nicht). Unglaubwürdige Längen (Werbung, Trailer) zählen nicht. Serien ohne Länge haben keine Endzeit. Die Endzeit des laufenden Filmabends (`movie_watched.ends_at`) wird angepasst.
+- Endzeit: Länge minus Stand aus der App. Fehlt eins davon (Netflix, Joyn), gibt es keine Endzeit, es wird nie geschätzt: Kino-Bildschirm ohne „Fertig um“ und Balken, Filmabend-Karte „Filmabend läuft“. Unglaubwürdige Längen (Werbung, Trailer) zählen nicht. Die Endzeit des laufenden Filmabends (`movie_watched.ends_at`) wird angepasst.
 - Ohne diese Meldungen: Kinomodus ab dem `ack` von `watch_title` für eine Folge- bzw. Filmlänge plus 15 Minuten, oder während eines Filmabends bis zu dessen Ende.
 - `state.screen = 'off'` beendet den Kinomodus.
 

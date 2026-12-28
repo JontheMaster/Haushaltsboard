@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { Sheet } from '../../components/Sheet'
 import { useMembers } from '../../lib/members'
 import { berlinHHMM, useNow } from '../../lib/time'
+import { useCinema } from '../tv/Cinema'
 import { cancelNight, currentNight, openFilms, rate, ratingsDue, useMovieStore, type Movie, type Watched } from './movieStore'
 import { PosterImage, Stars } from './Poster'
 import { TvPlayButton, TvPlayRound } from './TvPlay'
@@ -41,7 +42,11 @@ function leftText(ms: number): string {
 
 function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; variant: 'wall' | 'phone'; now: number }) {
   const [open, setOpen] = useState(false)
-  const done = now > Date.parse(w.ends_at)
+  // Läuft er am Fernseher und der nennt keine Länge (z. B. Netflix), steht hier keine Endzeit
+  const cinema = useCinema()
+  const running = cinema?.movieId === movie.id
+  const endsAt = running ? cinema.endsAt : w.ends_at
+  const done = !running && now > Date.parse(w.ends_at)
   return (
     <>
       {/* div statt button: darin sitzt der Fernseher-Knopf (Knopf im Knopf geht nicht) */}
@@ -58,7 +63,7 @@ function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; varia
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="hb-meal-card-when">
             <Icon icon={Popcorn} size={14} />
-            {done ? 'Filmabend vorbei' : `Filmabend · fertig in ${leftText(Date.parse(w.ends_at) - now)}`}
+            {done ? 'Filmabend vorbei' : endsAt ? `Filmabend · fertig in ${leftText(Date.parse(endsAt) - now)}` : 'Filmabend läuft'}
           </span>
           <span className="hb-meal-card-title">{movie.title}</span>
         </span>
@@ -69,7 +74,7 @@ function NightCard({ w, movie, variant, now }: { w: Watched; movie: Movie; varia
         <Sheet title="Filmabend" onClose={() => setOpen(false)}>
           <p className="text-body text-ink">
             {movie.title}
-            {w.service ? ` auf ${w.service}` : ''}, fertig um {berlinHHMM(w.ends_at)}.
+            {w.service ? ` auf ${w.service}` : ''}{endsAt ? `, fertig um ${berlinHHMM(endsAt)}` : ''}.
           </p>
           <div className="flex flex-wrap gap-2">
             <TvPlayButton movieId={movie.id} service={w.service}>

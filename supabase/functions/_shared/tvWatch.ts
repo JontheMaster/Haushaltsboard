@@ -13,8 +13,6 @@ export type Watch = {
   at: string
   /** true = der Launcher meldet sich laufend; false = wir wissen nur, dass der Titel geöffnet wurde */
   live: boolean
-  /** bisher gesehene Sekunden, nur gezählt, solange es lief */
-  played_s: number
   /** verbleibende Sekunden, null = unbekannt */
   left_s: number | null
 }
@@ -26,9 +24,6 @@ export type Report = {
   position_s?: number | null
   duration_s?: number | null
 }
-
-/** Der Launcher meldet sich alle 5 Min; länger als das zählt eine Lücke nicht als gesehen */
-const MAX_GAP_S = 12 * 60
 
 /** Länge aus der App glaubwürdig? Vorspann, Werbung und Trailer sind viel kürzer als der Film */
 function plausible(kind: Watch['kind'], duration: number, runtimeS: number | null): boolean {
@@ -44,22 +39,17 @@ export function applyReport(prev: Watch | null, r: Report, runtimeMin: number | 
   if (!tmdb || !kind) return null
   const same = !!prev && prev.tmdb_id === tmdb && prev.kind === kind && prev.status !== 'stopped' && now - Date.parse(prev.at) < 6 * 3600_000
   const at = new Date(now).toISOString()
-  const gap = same ? (now - Date.parse(prev!.at)) / 1000 : 0
-  const played = same ? prev!.played_s + (prev!.status === 'playing' && gap <= MAX_GAP_S ? gap : 0) : 0
   const base = { tmdb_id: tmdb, kind, app: r.app ?? (same ? prev!.app : null), status: r.status, since: same ? prev!.since : at, at, live: true }
   const runtimeS = runtimeMin ? runtimeMin * 60 : null
 
   const pos = typeof r.position_s === 'number' && r.position_s >= 0 ? r.position_s : null
   const dur = typeof r.duration_s === 'number' && r.duration_s > 0 ? r.duration_s : null
-  let left: number | null
+  // Endzeit nur, wenn die App Stand und Länge nennt (Netflix und Joyn tun das nicht), nie geschätzt (Entscheidung Jonathan 28.12.2026)
+  let left: number | null = null
   if (dur !== null && !plausible(kind, dur, runtimeS))
     left = same ? prev!.left_s : null // Werbung oder Trailer
   else if (dur !== null && pos !== null) left = dur - pos
-  // Serien ohne Länge: die Folge kennen wir nicht, also keine Endzeit
-  else if (kind === 'tv' || !runtimeS) left = null
-  else if (pos !== null) left = runtimeS - pos
-  else left = played > 0 || r.status === 'playing' ? runtimeS - played : null
-  return { ...base, played_s: Math.round(played), left_s: left === null ? null : Math.max(0, Math.round(left)) }
+  return { ...base, left_s: left === null ? null : Math.max(0, Math.round(left)) }
 }
 
 /** Ende als Zeitpunkt (bei Pause wandert es mit), null = unbekannt */
