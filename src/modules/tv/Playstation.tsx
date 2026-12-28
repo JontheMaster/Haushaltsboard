@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase'
 import { berlinHHMM, useNow } from '../../lib/time'
 import { setModuleConfig, useEnabledModules, useModuleConfig } from '../useModules'
 import type { Watch } from '../../../supabase/functions/_shared/tvWatch'
+import { tvFront, type Front, type Live } from '../../../supabase/functions/_shared/tvFront'
 import { Toggle } from '../../components/Toggle'
 import { ChannelSettings } from './Channels'
 
@@ -21,6 +22,8 @@ type TvState = {
   updated_at: string
   /** Film oder Serie, die gerade am Fernseher läuft (Kinomodus) */
   watch: Watch | null
+  /** Live-Sendung, die über das Board gestartet wurde (Dart, Sport) */
+  live: Live | null
   /** was der Launcher schon kann, z. B. notice */
   supports: string[]
 }
@@ -50,7 +53,7 @@ let started = false
 
 function load() {
   Promise.all([
-    supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at, watch, supports').eq('id', 1).maybeSingle(),
+    supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at, watch, live, supports').eq('id', 1).maybeSingle(),
     supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error, state').neq('type', 'notice').order('created_at', { ascending: false }).limit(5),
   ]).then(([s, c]) => {
     state = { tv: (s.data as unknown as TvState | null) ?? null, commands: (c.data as TvCommand[] | null) ?? [] }
@@ -121,12 +124,29 @@ export function usePlaystationSince(): string | null {
 }
 
 /**
+ * Was ist gerade am Fernseher zu sehen (Wunsch Jonathan 28.12.2026)? Bestimmt das Symbol unten links: Controller, Dartscheibe
+ * oder Fernseher; Film und Serie kommen aus useCinema. Vorschau im Browser: ?tv=dart, ?tv=tv oder ?tv=ps
+ */
+export function useTvFront(): Front | null {
+  const enabled = useEnabledModules()
+  const { tv } = useTv()
+  const now = useNow(30_000).getTime()
+  const preview = new URLSearchParams(location.search).get('tv')
+  if (preview === 'dart' || preview === 'tv' || preview === 'ps') {
+    const at = new Date(now).toISOString()
+    return { kind: preview, since: at, over: at }
+  }
+  return enabled?.has('fernseher') ? tvFront(tv, now) : null
+}
+
+/**
  * Kleiner gezeichneter PS4-Controller unten links an Wand und Handy, solange die PlayStation läuft (Wunsch Jonathan
  * 14.12.2026: wie der Ast, an derselben Stelle; PlayStation geht vor, der Ast wartet so lange). Wächst herein, rüttelt
  * einmal, die Leuchtleiste glimmt ganz leise. Ohne Text (Wunsch Jonathan), die Uhrzeit steht nur im Vorlese-Text.
  */
 export function PlaystationCorner({ variant, hidden = false }: { variant: 'wall' | 'phone'; hidden?: boolean }) {
-  const on = usePlaystationSince()
+  const front = useTvFront()
+  const on = front?.kind === 'ps' ? front.since : null
   // läuft danach ein Film, sitzt dort das Popcorn
   const since = hidden ? null : on
   // nach dem Ausschalten noch kurz da, damit er ausblenden kann

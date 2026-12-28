@@ -130,3 +130,11 @@ Kanäle in `tv_channels` (in der App unter Alle Funktionen → Fernseher, Start:
 - `POST {}` → `{ ok, videos: [{ id, channel, title, url, thumb, thumb_large, published_at, until }] }`: pro Kanal höchstens das neueste Video, bis 4 Tage nach dem Erscheinen (`SHOW_DAYS` in `_shared/youtube.ts`), neueste zuerst.
 - `POST { action: 'opened', id }` → über die Karte gestartet, kommt nicht wieder (ein älteres rückt nicht nach).
 - Quelle: YouTube-Feeds ohne Schlüssel. Die Liste ohne Shorts (`playlist_id=UULF…`) ist nicht dokumentiert; fehlt sie, nimmt die Function die normale Kanalliste und lässt Links mit `/shorts/` weg. Nachgesehen wird bei der Abfrage, pro Kanal höchstens alle 30 Min, kein Cron.
+
+### Symbol unten links: was läuft am Fernseher? (28.12.2026, Launcher offen)
+
+Popcorn = Film, kleiner Fernseher = Serie und alles andere, Dartscheibe = Dart, Controller = PlayStation. Rechnung in `_shared/tvFront.ts` (`tvFront`, Tests `src/modules/tv/tvFront.test.ts`), Vorschau `?tv=dart|tv|ps`.
+
+- `tv_state.live` = über das Board gestartete Live-Sendung {kind dart|sport, title, app, since}, gesetzt beim erfolgreichen ack von `watch_live`. Dart erkennt die Function an `payload.topic = 'dart'` (Dart-Kachel) oder am Titel (Alexa).
+- Nennt der Launcher `foreground` in `supports`, schickt er bei jedem Wechsel der App im Vordergrund und alle 10 Min `{ action: 'state', state: { screen, playstation, foreground } }`. Dann zählt nur, was wirklich vorn ist (Startseite, Einstellungen und Spotify = kein Symbol; Dart weg, sobald Joyn verlassen wird; Controller nur am HDMI-Eingang). Nach 25 Min ohne Meldung kein Symbol.
+- Ohne `foreground`: nur was über das Board gestartet wurde (Dart höchstens 6 Std) und die PlayStation, das zuletzt Gestartete gewinnt.

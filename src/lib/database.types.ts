@@ -764,7 +764,7 @@ export type Database = {
         Relationships: []
       }
       tv_state: {
-        Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string; watch: Json | null; supports: string[] }
+        Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string; watch: Json | null; live: Json | null; supports: string[] }
         Insert: { id?: number }
         Update: { playstation?: string | null }
         Relationships: []

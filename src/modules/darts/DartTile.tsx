@@ -84,7 +84,7 @@ function DartCard({ current, now, delay, wall, top }: { current: CurrentSession;
           canWatch ? (
             <WatchPill
               type="watch_live"
-              payload={{ provider: 'joyn', channel: 'sport1', title: eventName(day.title) }}
+              payload={{ provider: 'joyn', channel: 'sport1', title: eventName(day.title), topic: 'dart' }}
               app="Joyn"
               what="Sport1"
             />

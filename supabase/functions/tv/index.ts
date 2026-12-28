@@ -8,10 +8,12 @@
 //   POST { action: 'watch', watch: { status: opened|playing|paused|stopped, app?, tmdb_id?, kind?: movie|show, position_s?, duration_s? } }
 //                              → was gerade läuft (Kinomodus am Board, echte Endzeit des Filmabends)
 //   POST { action: 'state', state: { playstation, screen, foreground? } } → aktueller Stand (PS4 an/aus, auch per Controller)
+//                              mit supports 'foreground': bei jedem Wechsel der App im Vordergrund (Symbol am Board, _shared/tvFront.ts)
 // Befehle legen App-Knopf und Alexa über die RPC tv_request an (verfallen nach 60 s, nie doppelt offen).
 // verify_jwt aus, Schutz über den Token (member_tokens, nur SHA-256-Hash gespeichert).
 import { adminClient } from '../_shared/http.ts'
 import { launcherAllowed } from '../_shared/launcherAuth.ts'
+import { liveKind, type Live } from '../_shared/tvFront.ts'
 import { applyReport, endsAtOf, type Report, type Watch } from '../_shared/tvWatch.ts'
 
 const db = adminClient()
@@ -23,18 +25,21 @@ type State = { playstation?: string; screen?: string; foreground?: string }
 /** Stand übernehmen; „seit“ nur neu setzen, wenn die PS4 gerade angeht */
 async function saveState(state: State | undefined) {
   if (!state || typeof state !== 'object') return
-  const { data: cur } = await db.from('tv_state').select('playstation, playstation_since').eq('id', 1).maybeSingle()
+  const { data: cur } = await db.from('tv_state').select('playstation, playstation_since, live').eq('id', 1).maybeSingle()
   const ps = state.playstation === 'on' || state.playstation === 'off' ? state.playstation : (cur?.playstation ?? null)
   const since = ps === 'on' ? (cur?.playstation === 'on' && cur.playstation_since ? cur.playstation_since : new Date().toISOString()) : null
+  // Live-Sendung nur, solange ihre App vorn ist
+  const front = typeof state.foreground === 'string' ? state.foreground.slice(0, 120) : undefined
+  const left = front !== undefined && !!cur?.live && (cur.live as Live).app !== front
   await db.from('tv_state').upsert({
     id: 1,
     playstation: ps,
     screen: typeof state.screen === 'string' ? state.screen.slice(0, 20) : undefined,
-    foreground: typeof state.foreground === 'string' ? state.foreground.slice(0, 120) : undefined,
+    foreground: front,
     playstation_since: since,
     updated_at: new Date().toISOString(),
     // Fernseher aus: es läuft auch kein Film mehr
-    ...(state.screen === 'off' ? { watch: null } : {}),
+    ...(state.screen === 'off' ? { watch: null, live: null } : left ? { live: null } : {}),
   })
 }
 
@@ -76,6 +81,19 @@ async function saveWatch(report: Report, live = true) {
     .maybeSingle()
   // kleine Abweichungen nicht schreiben (jede Änderung lädt die Filme auf allen Geräten neu)
   if (night && Math.abs(Date.parse(night.ends_at) - Date.parse(ends)) >= 60_000) await db.from('movie_watched').update({ ends_at: ends }).eq('id', night.id)
+}
+
+/** Live gestartet (Dart, Sport): merken, was läuft; ein Film läuft dann nicht mehr */
+async function saveLive(payload: { channel?: string; title?: string; topic?: string }, app: unknown) {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())
+  const { data: day } = await db.from('darts_days').select('title').eq('day', today).limit(1).maybeSingle()
+  const live: Live = {
+    kind: liveKind(payload, day?.title ?? null),
+    title: payload.title?.slice(0, 120) ?? null,
+    app: typeof app === 'string' ? app.slice(0, 120) : null,
+    since: new Date().toISOString(),
+  }
+  await db.from('tv_state').update({ watch: null, live }).eq('id', 1)
 }
 
 const STATUSES = ['opened', 'playing', 'paused', 'stopped']
@@ -144,7 +162,8 @@ Deno.serve(async (req) => {
             },
             false,
           )
-        else if (cmd.type === 'watch_live' || cmd.type === 'playstation') await db.from('tv_state').update({ watch: null }).eq('id', 1)
+        else if (cmd.type === 'watch_live') await saveLive(cmd.payload ?? {}, body.state?.foreground)
+        else if (cmd.type === 'playstation') await db.from('tv_state').update({ watch: null, live: null }).eq('id', 1)
       }
       return reply({ ok: true })
     }

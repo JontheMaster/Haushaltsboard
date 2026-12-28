@@ -6,7 +6,7 @@ import { berlinHHMM, longDate, useNow } from '../../lib/time'
 import { currentSeries, useMovieStore, type Movie } from '../movies/movieStore'
 import { useEnabledModules } from '../useModules'
 import { cinemaNow, progressOf, type Cinema } from './cinemaLogic'
-import { useTv } from './Playstation'
+import { useTv, useTvFront } from './Playstation'
 
 // Kinomodus (Wunsch Jonathan 28.12.2026): Solange ein Film oder eure Serie läuft, sitzt unten links an Wand und Handy
 // Popcorn (Film) bzw. ein kleiner Fernseher (Serie), wie beim Ast und der PlayStation. Statt des Bildschirmschoners
@@ -18,6 +18,7 @@ export type RunningCinema = Cinema & { movie: Movie }
 export function useCinema(): RunningCinema | null {
   const enabled = useEnabledModules()
   const { tv } = useTv()
+  const front = useTvFront()
   const { movies, watched } = useMovieStore()
   const now = useNow(30_000).getTime()
   const [openedAt] = useState(() => Date.now())
@@ -40,20 +41,26 @@ export function useCinema(): RunningCinema | null {
   }
   if (!enabled?.has('filme')) return null
   const tvOn = enabled.has('fernseher')
-  const c = cinemaNow(tvOn ? (tv?.watch ?? null) : null, movies, watched, tvOn && tv?.playstation === 'on' ? tv.playstation_since : null, now)
+  const c = cinemaNow(tvOn ? (tv?.watch ?? null) : null, movies, watched, front?.over ?? null, now)
   const movie = c && movies.find((m) => m.id === c.movieId)
   return c && movie ? { ...c, movie } : null
 }
 
-/** Popcorn oder kleiner Fernseher unten links, nur solange etwas läuft; wächst herein, verschwindet sanft */
+/**
+ * Unten links, was am Fernseher läuft: Popcorn (Film), Dartscheibe (Dart), kleiner Fernseher (Serie und alles andere).
+ * Wächst herein, verschwindet sanft. Die PlayStation hat ihre eigene Zeichnung (PlaystationCorner).
+ */
 export function CinemaCorner({ variant, cinema }: { variant: 'wall' | 'phone'; cinema: RunningCinema | null }) {
-  const [shown, setShown] = useState<Movie | null>(null)
-  const movie = cinema?.movie ?? null
+  const front = useTvFront()
+  const movie = cinema?.movie
+  const kind = movie ? (movie.kind === 'tv' ? 'tv' : 'film') : front && front.kind !== 'ps' ? front.kind : null
+  const label = movie ? `${movie.title} läuft` : kind === 'dart' ? 'Dart läuft' : 'Der Fernseher läuft'
+  const [shown, setShown] = useState<'film' | 'tv' | 'dart' | null>(null)
   useEffect(() => {
-    if (movie) return setShown(movie)
+    if (kind) return setShown(kind)
     const t = setTimeout(() => setShown(null), 600)
     return () => clearTimeout(t)
-  }, [movie])
+  }, [kind])
   // Handy: über der Reiterleiste (wie der Ast)
   const [bottom, setBottom] = useState<number | undefined>(undefined)
   useLayoutEffect(() => {
@@ -67,12 +74,13 @@ export function CinemaCorner({ variant, cinema }: { variant: 'wall' | 'phone'; c
   if (!shown) return null
   return (
     <div
-      className={`hb-kino is-${variant} ${movie ? '' : 'is-leaving'} ${cinema?.paused ? 'is-paused' : ''}`}
+      key={shown}
+      className={`hb-kino is-${variant} ${kind ? '' : 'is-leaving'} ${cinema?.paused ? 'is-paused' : ''}`}
       style={bottom !== undefined ? { bottom } : undefined}
       role="status"
-      aria-label={`${shown.title} läuft`}
+      aria-label={label}
     >
-      {shown.kind === 'tv' ? <TvDrawing /> : <PopcornDrawing />}
+      {shown === 'tv' ? <TvDrawing /> : shown === 'dart' ? <DartDrawing /> : <PopcornDrawing />}
     </div>
   )
 }
@@ -107,6 +115,40 @@ function PopcornDrawing() {
         className="hb-kino-rim"
         d="M24 60 q5.800 7 11.700 0 q5.800 7 11.700 0 q5.800 7 11.700 0 q5.800 7 11.700 0 q5.800 7 11.700 0 q5.800 7 11.700 0 v7 H24 Z"
       />
+    </svg>
+  )
+}
+
+/** Dartscheibe mit 20 Feldern; beim Erscheinen fliegen nacheinander drei Pfeile hinein, danach ist Ruhe */
+function DartDrawing() {
+  // Ring aus 20 gleich langen Strichen, jeder zweite sichtbar
+  const dash = (r: number) => `${(2 * Math.PI * r) / 20} ${(2 * Math.PI * r) / 20}`
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <g transform="translate(58 64)">
+        <circle r="50" className="hb-kino-db-rim" />
+        <circle r="42" className="hb-kino-db-light" />
+        <circle r="23" className="hb-kino-db-dark" strokeWidth="34" strokeDasharray={dash(23)} />
+        <circle r="41" className="hb-kino-db-red" strokeWidth="4" />
+        <circle r="41" className="hb-kino-db-green" strokeWidth="4" strokeDasharray={dash(41)} />
+        <circle r="25" className="hb-kino-db-red" strokeWidth="4" />
+        <circle r="25" className="hb-kino-db-green" strokeWidth="4" strokeDasharray={dash(25)} />
+        <circle r="7" className="hb-kino-db-outer" />
+        <circle r="3.5" className="hb-kino-db-bull" />
+      </g>
+      {[
+        [58, 64],
+        [66, 41],
+        [40, 72],
+      ].map(([x, y], i) => (
+        <g key={i} transform={`translate(${x} ${y})`}>
+          <g className="hb-kino-dart" style={{ animationDelay: `${500 + i * 320}ms` }}>
+            <path className="hb-kino-dart-tip" d="M0 0 L9 -9" />
+            <path className="hb-kino-dart-body" d="M8 -8 L20 -20" />
+            <path className="hb-kino-dart-wing" d="M18 -18 L23 -33 L31 -36 L36 -31 L33 -23 Z" />
+          </g>
+        </g>
+      ))}
     </svg>
   )
 }

@@ -76,6 +76,59 @@
 .hb-kino.is-paused .hb-kino-glass {
   animation: none;
 }
+/* Dartscheibe */
+.hb-kino-db-rim {
+  fill: var(--pine-900, #16282d);
+}
+.hb-kino-db-light {
+  fill: var(--honey-200);
+}
+.hb-kino-db-dark,
+.hb-kino-db-red,
+.hb-kino-db-green {
+  fill: none;
+}
+.hb-kino-db-dark {
+  stroke: var(--pine-900, #16282d);
+}
+.hb-kino-db-red {
+  stroke: var(--brick-600);
+}
+.hb-kino-db-green {
+  stroke: var(--pine-600, #31525b);
+}
+.hb-kino-db-outer {
+  fill: var(--pine-600, #31525b);
+}
+.hb-kino-db-bull {
+  fill: var(--brick-600);
+}
+.hb-kino-dart {
+  animation: hb-kino-dart 380ms var(--ease-out) both;
+}
+.hb-kino-dart path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hb-kino-dart-tip {
+  stroke: #cfd8d6;
+  stroke-width: 2;
+}
+.hb-kino-dart-body {
+  stroke: #8a9a98;
+  stroke-width: 4.5;
+}
+.hb-kino-dart-wing {
+  fill: var(--apricot-400);
+  stroke: var(--apricot-600);
+  stroke-width: 1.5;
+}
+@keyframes hb-kino-dart {
+  from {
+    opacity: 0;
+    transform: translate(46px, -46px);
+  }
+}
 @keyframes hb-kino-pop {
   0% {
     transform: none;
@@ -262,6 +315,7 @@
   .hb-kino.is-leaving,
   .hb-kino-pop,
   .hb-kino-glass,
+  .hb-kino-dart,
   .hb-cinema-picture,
   .hb-cinema::before,
   .hb-cinema::after,
