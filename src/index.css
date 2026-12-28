@@ -16,6 +16,7 @@
 @import './styles/dominion.css';
 @import './styles/remember.css';
 @import './styles/music.css';
+@import './styles/purchases.css';
 
 @utility shadow-tile {
   box-shadow: var(--shadow-tile);

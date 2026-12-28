@@ -24,6 +24,7 @@ import {
   Quote,
   ShoppingCart,
   Smartphone,
+  Sofa,
   Sparkles,
   Sunrise,
   TrainFront,
@@ -162,6 +163,8 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   { id: 'einkauf', title: 'Einkauf', description: 'Eure Bring!-Liste „Zuhause“', icon: ShoppingCart, phase: 1, sizes: ['s', 'm', 'l'], Tile: ShoppingTile },
+  // Anschaffungen (28.12.2026): zweite Seite im Reiter „Einkauf“ (purchases/ShoppingTab.tsx), nur am Handy, keine Kachel
+  { id: 'anschaffungen', title: 'Anschaffungen', description: 'Was ihr euch irgendwann kaufen wollt, im Reiter Einkauf, nur am Handy', icon: Sofa, phase: 7, sizes: [] },
   // Abfahrten: Weg pro Person in der Kopfzeile (nur kurz vor dem Losgehen), morgens die Tafel über dem Einkauf
   {
     id: 'abfahrten',

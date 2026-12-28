@@ -1,0 +1,65 @@
+/* Anschaffungsliste (src/modules/purchases/PurchaseList.tsx), nur am Handy */
+.hb-buy-head {
+  margin-bottom: var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.hb-buy-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.hb-buy-row > .hb-task {
+  flex: 1;
+  min-width: 0;
+}
+.hb-buy-row > .hb-icon-btn {
+  flex: none;
+}
+.hb-buy-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.hb-buy-sum b {
+  margin-left: auto;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hb-buy-sum small {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.hb-buy-more {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.hb-buy-more svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.hb-buy-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.hb-buy-more:focus-visible {
+  outline: 2px solid transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--focus-ring);
+}

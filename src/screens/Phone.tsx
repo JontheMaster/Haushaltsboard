@@ -30,7 +30,7 @@ import { shortDate, useNow } from '../lib/time'
 import { describe, wxClass, type Weather } from '../modules/clock-weather/weather'
 import { MODULE_BY_ID, MODULES, PHONE_TILE_BY_KEY } from '../modules/registry'
 import { SpotifyPage, takeSpotifyResult } from '../modules/spotify/SpotifyPage'
-import { ShoppingTile } from '../modules/shopping/ShoppingTile'
+import { ShoppingTab } from '../modules/purchases/ShoppingTab'
 import { deleteTodo, restoreTodo } from '../modules/todos/todoActions'
 import { TodoSheet } from '../modules/todos/TodoSheet'
 import { TodosDetail } from '../modules/todos/TodosDetail'
@@ -127,6 +127,8 @@ export function Phone({ weather }: { weather: Weather | null }) {
   const tabs = TABS.filter((t) => {
     if (t.id === 'finanzen') return enabled?.has('finanzen') === true && finProfile?.enabled === true && !settings?.visit_mode
     const mod = TAB_MODULE[t.id]
+    // Einkauf enthält auch die Anschaffungen: Reiter bleibt, solange eins von beidem an ist
+    if (t.id === 'einkauf' && enabled?.has('anschaffungen')) return true
     // Essensplan ist neu: Reiter erst, wenn die Module geladen sind und es an ist
     return !mod || (mod === 'essensplan' ? enabled?.has(mod) === true : enabled?.has(mod) !== false)
   })
@@ -232,7 +234,7 @@ export function Phone({ weather }: { weather: Weather | null }) {
                   <TodosDetail />
                 </>
               )}
-              {tab === 'einkauf' && <ShoppingTile size="m" delay={0} />}
+              {tab === 'einkauf' && <ShoppingTab />}
               {tab === 'essen' && <MealsTab showToast={showToast} />}
               {tab === 'finanzen' && <FinanceTab showToast={showToast} />}
             </>

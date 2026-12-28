@@ -24,9 +24,11 @@ type Props = {
   remind?: string
   /** dringend: rotes Symbol vor dem Text (ohne das Wort, Entscheidung Jonathan 11.10.2026) */
   urgent?: boolean
+  /** ruhige zweite Zeile unter dem Text, bleibt auch nach dem Abhaken stehen (z. B. Anschaffungen: von wem, Notiz) */
+  sub?: string
 }
 
-export function TaskItem({ label, detail, done, person, meta, showUndo, compact, onToggle, onOpen, chore, choreIconName, remind, urgent }: Props) {
+export function TaskItem({ label, detail, done, person, meta, showUndo, compact, onToggle, onOpen, chore, choreIconName, remind, urgent, sub }: Props) {
   const classes = ['hb-task', done && 'is-done', person && person !== 'open' && `hb-person-${person}`, compact && 'hb-compact'].filter(Boolean).join(' ')
 
   return (
@@ -85,6 +87,7 @@ export function TaskItem({ label, detail, done, person, meta, showUndo, compact,
             {meta && <span className="hb-task-meta">{meta}</span>}
           </span>
         )}
+        {sub && <span className="hb-task-sub text-ink-muted">{sub}</span>}
       </span>
       {done && showUndo && (
         <button type="button" className="hb-undo" onClick={() => onToggle(false)}>

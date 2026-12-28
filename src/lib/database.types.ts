@@ -861,6 +861,42 @@ export type Database = {
         Update: { done_on?: string }
         Relationships: [Rel<'habit_log_habit_id_fkey', 'habit_id', 'habits'>]
       }
+      purchases: {
+        Row: {
+          id: string
+          name: string
+          price: number | null
+          url: string | null
+          note: string | null
+          priority: 'bald' | 'irgendwann' | 'idee'
+          created_by: string | null
+          created_at: string
+          bought_at: string | null
+          bought_by: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          price?: number | null
+          url?: string | null
+          note?: string | null
+          priority?: 'bald' | 'irgendwann' | 'idee'
+          created_by?: string | null
+          created_at?: string
+          bought_at?: string | null
+          bought_by?: string | null
+        }
+        Update: {
+          name?: string
+          price?: number | null
+          url?: string | null
+          note?: string | null
+          priority?: 'bald' | 'irgendwann' | 'idee'
+          bought_at?: string | null
+          bought_by?: string | null
+        }
+        Relationships: []
+      }
       massage_log: {
         Row: { id: string; member: string; delta: number; note: string | null; created_by: string | null; source: string; created_at: string }
         Insert: { member: string; delta: number; note?: string | null; created_by?: string | null; source?: string }
