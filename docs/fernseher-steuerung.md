@@ -123,18 +123,21 @@ Kommt nur, wenn `next` mit `supports: ['notice', 'notice_wake', 'watch']` gefrag
 
 `POST {}` → `{ ok, event: { title, who, start, end, time, day: 'heute' | 'morgen', now } | null, timers: [{ label, started_at, ends_at, end }], series: { title, tmdb_id, poster, backdrop, logo } | null }`. Der Filmabend kommt weiter über `movies` `tonight`. Serie starten: `movies` `{ action: 'play', current: true }`. Aktion `logos` (App-Anmeldung) holt fehlende Schriftzüge von TMDB (`movies.logo_path`).
 
-### Neue YouTube-Videos: Function `tv-videos` (28.12.2026, Launcher offen)
+### Neue YouTube-Videos: Function `tv-videos` (28.12.2026, Launcher fertig)
 
 Kanäle in `tv_channels` (in der App unter Alle Funktionen → Fernseher, Start: Simplicissimus und HandOfBlood), Videos in `tv_videos`. Mit dem Token des Launchers:
 
 - `POST {}` → `{ ok, videos: [{ id, channel, title, url, thumb, thumb_large, published_at, until }] }`: pro Kanal höchstens das neueste Video, bis 4 Tage nach dem Erscheinen (`SHOW_DAYS` in `_shared/youtube.ts`), neueste zuerst.
 - `POST { action: 'opened', id }` → über die Karte gestartet, kommt nicht wieder (ein älteres rückt nicht nach).
 - Quelle: YouTube-Feeds ohne Schlüssel. Die Liste ohne Shorts (`playlist_id=UULF…`) ist nicht dokumentiert; fehlt sie, nimmt die Function die normale Kanalliste und lässt Links mit `/shorts/` weg. Nachgesehen wird bei der Abfrage, pro Kanal höchstens alle 30 Min, kein Cron.
+- Launcher: beide Videos starten direkt, nicht angenommenes `opened` wird nachgemeldet. Platz: mit Filmabend, Timer und Serie bleibt für Videos und Termin keiner; ohne Filmabend und Timer passen Serie, 2 Videos und Termin.
 
-### Symbol unten links: was läuft am Fernseher? (28.12.2026, Launcher offen)
+### Symbol unten links: was läuft am Fernseher? (28.12.2026, Launcher fertig)
 
 Popcorn = Film, kleiner Fernseher = Serie und alles andere, Dartscheibe = Dart, Controller = PlayStation. Rechnung in `_shared/tvFront.ts` (`tvFront`, Tests `src/modules/tv/tvFront.test.ts`), Vorschau `?tv=dart|tv|ps`.
 
 - `tv_state.live` = über das Board gestartete Live-Sendung {kind dart|sport, title, app, since}, gesetzt beim erfolgreichen ack von `watch_live`. Dart erkennt die Function an `payload.topic = 'dart'` (Dart-Kachel) oder am Titel (Alexa).
 - Nennt der Launcher `foreground` in `supports`, schickt er bei jedem Wechsel der App im Vordergrund und alle 10 Min `{ action: 'state', state: { screen, playstation, foreground } }`. Dann zählt nur, was wirklich vorn ist (Startseite, Einstellungen und Spotify = kein Symbol; Dart weg, sobald Joyn verlassen wird; Controller nur am HDMI-Eingang). Nach 25 Min ohne Meldung kein Symbol.
 - Ohne `foreground`: nur was über das Board gestartet wurde (Dart höchstens 6 Std) und die PlayStation, das zuletzt Gestartete gewinnt.
+- Der Fernseher verrät nicht, welcher HDMI-Eingang gezeigt wird: PS4-Bild und (vermutlich) normales Fernsehen melden beide `org.droidtv.playtv`, `input:hdmi4` steht nur im ack von `playstation`. Ist die PS4 an, während Wii oder normales Fernsehen im Bild ist, zeigt das Board darum den Controller.
+- Noch nicht mit echtem Start geprüft: Dartscheibe, Popcorn, 30 Min dieselbe App.
