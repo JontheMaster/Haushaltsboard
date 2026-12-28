@@ -95,14 +95,14 @@ Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befe
 
 Alles über den vorhandenen Token (`Authorization: Bearer nfc_…`). Ohne Änderung am Launcher bleibt alles wie bisher.
 
-Stand Launcher (Bericht 28.12.2026): `supports` = watch, notice, notice_wake.
+Stand Launcher (Abschlussbericht 28.12.2026): alle vier Teile und die Animationen fertig, `supports` = watch, notice, notice_wake.
 
-- `watch`: YouTube und ARD melden Stand und Länge, Netflix und Prime nur den Stand, Joyn live nichts. ZDF und Disney+ noch nicht geprüft.
+- `watch`: YouTube und ARD melden Stand und Länge, Netflix und Prime nur den Stand, Joyn live nichts, ZDF live keine Länge. ZDF-Filme und Disney+ noch nicht geprüft.
 - `state`: `screen` kommt bei jedem Ein- und Ausschalten, auch wenn ein Timer weckt.
-- `notice`: `ack` direkt nach dem Einblenden, Karte auch über Prime sichtbar; Fernseher aus und `wake: false` → `ok: false` „Fernseher ist aus“.
-- `notice_wake`: mit dem echten Wäsche-Timer getestet (an 15:57:04, aus 16:00:08). Aus geht er bis zu 15 s später als `off_after_s`, bei laufender PS4 bis zu 1 Min; Timer wecken die PS4 nicht.
-- `tv-home`: einmal pro Minute, solange die Startseite vorn ist; OK auf der Serie schickt `movies` `play` mit `current`, bisher nur mit Testdaten geprüft.
-- Timer kommen bis zu 1 Min nach ihrem Ende an: `finished_at` setzt der Cron `finish-timers` einmal pro Minute.
+- `notice`: `ack` direkt nach dem Einblenden, Karte sichtbar über Netflix, Prime, YouTube, Joyn, ZDF und PS4 (HDMI 4); Fernseher aus und `wake: false` → `ok: false` „Fernseher ist aus“.
+- `notice_wake`: mit dem echten Wäsche-Timer getestet (an 15:57:04, aus 16:00:08). Aus geht er bis zu 15 s später als `off_after_s`, bis zu 1 Min, wenn sich die PS4 vordrängelt; Timer haben die PS4 in den Tests nicht geweckt.
+- `tv-home`: einmal pro Minute, solange die Startseite vorn ist; Timer, Serie und Termin mit echten Daten geprüft; OK auf der Serie schickt `movies` `play` mit `current`, bisher nur mit Testdaten geprüft.
+- Timer kommen bis zu 1 Min nach ihrem Ende an: `finished_at` setzt der Cron `finish-timers` einmal pro Minute. Bleibt so (Entscheidung Jonathan 28.12.2026).
 
 ### Was gerade läuft: `tv` `{ action: 'watch', watch }`
 
