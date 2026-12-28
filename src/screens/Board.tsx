@@ -9,6 +9,7 @@ import { WifiButton } from '../modules/wlan/Wifi'
 import { CoinButton } from '../modules/coin/CoinFlip'
 import { useCook } from '../modules/meals/cookStore'
 import { MealPlanner } from '../modules/meals/MealPlanner'
+import { useMixing } from '../modules/smoothies/smoothieStore'
 import { Icon } from '../components/Icon'
 import { HeaderSlot } from '../components/HeaderSlot'
 import { VisitToggle } from '../components/VisitToggle'
@@ -141,7 +142,9 @@ export function Board({ weather }: { weather: Weather | null }) {
   const now = useNow(30_000)
   const cinema = useCinema()
   // Beim Kochen bleiben Nachtmodus und Bildschirmschoner aus
-  const cooking = useCook().session !== null
+  // (genauso, solange eine Smoothie-Seite offen ist)
+  const mixing = useMixing()
+  const cooking = useCook().session !== null || mixing
   // Morgen-Briefing (nur am Wand-Tablet, zu den Uhrzeiten aus den Einstellungen) geht vor Nachtmodus und Bildschirmschoner.
   // ?morgen in der Adresse zeigt es zum Ausprobieren sofort.
   const briefingSlot = useBriefingSlot(me.is_board && (enabled?.has('morgen') ?? false) && !cooking)

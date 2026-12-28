@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { resize } from '../meals/recipeStore'
 import type { SmoothieColor } from './logic'
 
-// Smoothies (Wunsch Jonathan 28.12.2026): ein gemeinsamer Stand pro Gerät, live per Realtime. Nur am Handy (RLS: Tablet sieht nichts).
+// Smoothies (Wunsch Jonathan 28.12.2026): ein gemeinsamer Stand pro Gerät, live per Realtime. Das Tablet darf nur lesen (RLS).
 
 export type Smoothie = Tables<'smoothies'>
 export type SmoothieInput = { title: string; color: SmoothieColor; ingredients: string[]; steps: string[]; tip: string | null }
@@ -45,6 +45,24 @@ export function useSmoothies(): State {
       return () => listeners.delete(cb)
     },
     () => state,
+  )
+}
+
+// Offene Smoothie-Seite an der Wand: Bildschirmschoner und Rückkehr zu „Heute“ warten so lange (das Glas wäre sonst leer)
+let mixing = false
+const mixListeners = new Set<() => void>()
+export function setMixing(on: boolean) {
+  if (mixing === on) return
+  mixing = on
+  mixListeners.forEach((l) => l())
+}
+export function useMixing(): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      mixListeners.add(cb)
+      return () => mixListeners.delete(cb)
+    },
+    () => mixing,
   )
 }
 

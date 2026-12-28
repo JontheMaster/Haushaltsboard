@@ -164,7 +164,7 @@ export const MODULES: ModuleDef[] = [
     ],
   },
   // Smoothies (28.12.2026): kleine Bibliothek hinter dem Glas-Symbol neben „Rezepte“ (Reiter „Essen“), nur am Handy, keine Kachel
-  { id: 'smoothies', title: 'Smoothies', description: 'Rezepte zum Durchblättern, im Reiter Essen hinter dem Glas-Symbol', icon: CupSoda, phase: 7, sizes: [] },
+  { id: 'smoothies', title: 'Smoothies', description: 'Rezepte zum Durchblättern, bei „Essen“ hinter dem Glas-Symbol (Handy und Wand)', icon: CupSoda, phase: 7, sizes: [] },
   { id: 'einkauf', title: 'Einkauf', description: 'Eure Bring!-Liste „Zuhause“', icon: ShoppingCart, phase: 1, sizes: ['s', 'm', 'l'], Tile: ShoppingTile },
   // Anschaffungen (28.12.2026): zweite Seite im Reiter „Einkauf“ (purchases/ShoppingTab.tsx), nur am Handy, keine Kachel
   { id: 'anschaffungen', title: 'Anschaffungen', description: 'Was ihr euch irgendwann kaufen wollt, im Reiter Einkauf, nur am Handy', icon: Sofa, phase: 7, sizes: [] },

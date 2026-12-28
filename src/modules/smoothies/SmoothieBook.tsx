@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Search, ShoppingCart } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
@@ -11,12 +11,18 @@ import { Fruit } from './Fruit'
 import { fruitsOf, matches, shopRows } from './logic'
 import { SmoothieEditor } from './SmoothieEditor'
 import { SmoothieImage, SmoothiePage } from './SmoothiePage'
-import { useSmoothies, type Smoothie } from './smoothieStore'
+import { setMixing, useSmoothies, type Smoothie } from './smoothieStore'
 
 type View = { kind: 'grid' } | { kind: 'page'; id: string } | { kind: 'edit'; id?: string }
 
-/** Smoothie-Bibliothek (Handy, Reiter „Essen“, Glas-Symbol neben „Rezepte“): Übersicht mit Suche, dann zum Durchblättern je eine Seite */
-export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showToast: (m: string) => void }) {
+/** Ohne Berührung bleibt eine Seite an der Wand so lange offen, dann geht es normal zurück zu „Heute“ */
+const MIX_MS = 15 * 60_000
+
+/**
+ * Smoothie-Bibliothek hinter dem Glas-Symbol: Übersicht mit Suche, dann zum Durchblättern je eine Seite.
+ * Handy: Reiter „Essen“ neben „Rezepte“. Wand: Ansicht „Essen“ neben dem Würfel, quer (Bild links) und nur zum Lesen.
+ */
+export function SmoothieBook({ onBack, showToast, wall = false }: { onBack: () => void; showToast: (m: string) => void; wall?: boolean }) {
   const { items, status } = useSmoothies()
   const [view, setView] = useState<View>({ kind: 'grid' })
   const [query, setQuery] = useState('')
@@ -24,8 +30,27 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
   const shown = items.filter((s) => matches(s, query))
   // zuletzt offene Seite: ihr Bild verwandelt sich beim Öffnen und Schließen von der Karte in die Seite und zurück
   const [last, setLast] = useState<string | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const onPage = view.kind === 'page'
+  useEffect(() => {
+    if (!wall || !onPage) return
+    let t: ReturnType<typeof setTimeout>
+    const touch = () => {
+      setMixing(true)
+      clearTimeout(t)
+      t = setTimeout(() => setMixing(false), MIX_MS)
+    }
+    touch()
+    addEventListener('pointerdown', touch)
+    return () => {
+      clearTimeout(t)
+      removeEventListener('pointerdown', touch)
+      setMixing(false)
+    }
+  }, [wall, onPage])
   const go = (v: View) => {
     setView(v)
+    root.current?.scrollTo({ top: 0 })
     window.scrollTo({ top: 0 })
   }
   const morph = (v: View, id: string) => {
@@ -73,21 +98,30 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
   if (view.kind === 'page' && shown.some((s) => s.id === view.id)) {
     return (
       <>
-        <Pager list={shown} startId={view.id} onBack={(id) => morph({ kind: 'grid' }, id)} onEdit={(id) => go({ kind: 'edit', id })} onShop={setShop} />
+        <Pager
+          wall={wall}
+          list={shown}
+          startId={view.id}
+          onBack={(id) => morph({ kind: 'grid' }, id)}
+          onEdit={(id) => go({ kind: 'edit', id })}
+          onShop={setShop}
+        />
         {sheet}
       </>
     )
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={root} className={wall ? 'hb-smoothie-wall hb-scroll-quiet' : 'flex flex-col gap-4'}>
       <div className="flex items-center gap-2">
         <div className="flex-1">
           <PageHeader title="Smoothies" onBack={onBack} />
         </div>
-        <button type="button" className="hb-icon-btn" aria-label="Smoothie eintragen" onClick={() => go({ kind: 'edit' })}>
-          <Icon icon={Plus} size={22} />
-        </button>
+        {!wall && (
+          <button type="button" className="hb-icon-btn" aria-label="Smoothie eintragen" onClick={() => go({ kind: 'edit' })}>
+            <Icon icon={Plus} size={22} />
+          </button>
+        )}
       </div>
       {items.length > 0 && (
         <label className="hb-search">
@@ -109,7 +143,13 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
         </p>
       )}
       {status === 'ready' && !shown.length && (
-        <p className="text-body text-ink-muted">{items.length ? 'Nichts gefunden.' : 'Noch keine Smoothies. Trag oben mit dem Plus den ersten ein.'}</p>
+        <p className="text-body text-ink-muted">
+          {items.length
+            ? 'Nichts gefunden.'
+            : wall
+              ? 'Noch keine Smoothies. Trag sie am Handy ein.'
+              : 'Noch keine Smoothies. Trag oben mit dem Plus den ersten ein.'}
+        </p>
       )}
       <div className="hb-smoothie-grid">
         {shown.map((s, i) => (
@@ -135,12 +175,14 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
 
 /** Durchblättern: jede Seite ein ganzes Rezept, seitlich wischen oder Pfeile */
 function Pager({
+  wall,
   list,
   startId,
   onBack,
   onEdit,
   onShop,
 }: {
+  wall: boolean
   list: Smoothie[]
   startId: string
   onBack: (id: string) => void
@@ -167,15 +209,33 @@ function Pager({
     el?.scrollTo({ left: (at + d) * el.clientWidth, behavior: calm ? 'instant' : 'smooth' })
   }
 
+  const arrows = list.length > 1 && (
+    <div className="flex items-center justify-center gap-4">
+      <button type="button" className="hb-icon-btn" aria-label="Voriger Smoothie" disabled={at === 0} onClick={() => turn(-1)}>
+        <Icon icon={ChevronLeft} size={22} />
+      </button>
+      <span className="text-label text-ink-muted tabular-nums">
+        {at + 1} von {list.length}
+      </span>
+      <button type="button" className="hb-icon-btn" aria-label="Nächster Smoothie" disabled={at === list.length - 1} onClick={() => turn(1)}>
+        <Icon icon={ChevronRight} size={22} />
+      </button>
+    </div>
+  )
+
   return (
-    <div className="flex flex-col gap-3">
+    <div className={`flex flex-col gap-3 ${wall ? 'hb-smoothie-wallpage' : ''}`}>
       <div className="flex items-center gap-2">
         <div className="flex-1">
           <PageHeader title="Smoothies" onBack={() => onBack(list[at].id)} />
         </div>
-        <button type="button" className="hb-icon-btn" aria-label={`${list[at].title} bearbeiten`} onClick={() => onEdit(list[at].id)}>
-          <Icon icon={Pencil} size={20} />
-        </button>
+        {wall ? (
+          arrows
+        ) : (
+          <button type="button" className="hb-icon-btn" aria-label={`${list[at].title} bearbeiten`} onClick={() => onEdit(list[at].id)}>
+            <Icon icon={Pencil} size={20} />
+          </button>
+        )}
       </div>
       <div
         ref={track}
@@ -191,19 +251,7 @@ function Pager({
           <SmoothiePage key={s.id} smoothie={s} current={i === at} near={Math.abs(i - at) <= 1} onShop={() => onShop(s)} />
         ))}
       </div>
-      {list.length > 1 && (
-        <div className="flex items-center justify-center gap-4">
-          <button type="button" className="hb-icon-btn" aria-label="Voriger Smoothie" disabled={at === 0} onClick={() => turn(-1)}>
-            <Icon icon={ChevronLeft} size={22} />
-          </button>
-          <span className="text-label text-ink-muted tabular-nums">
-            {at + 1} von {list.length}
-          </span>
-          <button type="button" className="hb-icon-btn" aria-label="Nächster Smoothie" disabled={at === list.length - 1} onClick={() => turn(1)}>
-            <Icon icon={ChevronRight} size={22} />
-          </button>
-        </div>
-      )}
+      {!wall && arrows}
     </div>
   )
 }

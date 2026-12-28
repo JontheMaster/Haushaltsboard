@@ -1,6 +1,6 @@
 import { DndContext, MouseSensor, pointerWithin, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent, type DragMoveEvent } from '@dnd-kit/core'
 import { DragOverlay } from '../../components/DragOverlay'
-import { CalendarPlus, ChefHat, Clock } from 'lucide-react'
+import { CalendarPlus, ChefHat, Clock, CupSoda } from 'lucide-react'
 import { memo, useState } from 'react'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
@@ -17,6 +17,8 @@ import { usePlanFlow } from './MealsTab'
 import { DEFAULT_TIME } from './PlanSheet'
 import { RecipeDetail } from './RecipeDetail'
 import { CategoryTags, RecipeFilters, RecipeImage, useRecipeFilter } from './RecipeLibrary'
+import { SmoothieBook } from '../smoothies/SmoothieBook'
+import { useEnabledModules } from '../useModules'
 import { useCategories, useRecipes, type Category, type Recipe } from './recipeStore'
 
 // Beim Ziehen ist jeder Tag in drei Bereiche geteilt (Entscheidung Jonathan 6.10.2026):
@@ -75,6 +77,8 @@ export function MealPlanner({ showToast }: { showToast: (m: string) => void }) {
   // Bereich unter dem Finger während des Ziehens (leuchtet auf)
   const [hover, setHover] = useState<{ day: string; slot: SlotId } | null>(null)
   const [open, setOpen] = useState<Recipe | null>(null)
+  const hasSmoothies = useEnabledModules()?.has('smoothies') === true
+  const [smoothies, setSmoothies] = useState(false)
 
   // Termine grau im Hintergrund, Essen als eigene Karten darüber (Entscheidung Jonathan 10.10.2026: Essen auf einen Blick erkennen)
   const weekEvents = days.map((day) => ({ day, events: events ? eventsOnDay(events, day) : [] }))
@@ -106,6 +110,7 @@ export function MealPlanner({ showToast }: { showToast: (m: string) => void }) {
     flow.setPlan({ recipe, day, time: slot?.time ?? DEFAULT_TIME })
   }
 
+  if (smoothies) return <SmoothieBook wall onBack={() => setSmoothies(false)} showToast={showToast} />
 
   return (
     <DndContext
@@ -129,6 +134,11 @@ export function MealPlanner({ showToast }: { showToast: (m: string) => void }) {
               <RecipeFilters {...filter} categories={categories} />
             </div>
             {recipes?.length ? <RecipeDice recipes={filter.list} onPlan={(r) => flow.setPlan({ recipe: r })} /> : null}
+            {hasSmoothies && (
+              <button type="button" className="hb-icon-btn hb-dice-btn" aria-label="Smoothies" title="Smoothies" onClick={() => setSmoothies(true)}>
+                <Icon icon={CupSoda} size={22} />
+              </button>
+            )}
           </div>
           <div className="hb-planner-cards hb-scroll-quiet">
             {recipes?.length === 0 && <p className="text-body text-ink-muted">Noch keine Rezepte. Leg sie am Handy an (Reiter Essen).</p>}

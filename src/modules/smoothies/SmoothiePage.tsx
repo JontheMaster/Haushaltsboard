@@ -78,59 +78,67 @@ export function SmoothiePage({ smoothie: s, current, near, onShop }: { smoothie:
             <MixGlass layers={inside.map((i) => layerColor(s.ingredients[i]))} total={s.ingredients.length} mixed={mixed} fruit={fruits[0]} />
           )}
         </div>
-        <ul className="hb-smoothie-ings">
-          {s.ingredients.map((line, k) => {
-            const { qty, name } = splitLine(line)
-            const fruit = fruitOf(name)
-            const on = done.has(k)
-            return (
-              <li key={k}>
-                <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(k)}>
-                  <span className="hb-smoothie-mark">
-                    {on ? (
-                      <span className="hb-smoothie-check">
-                        <Icon icon={Check} size={16} />
+        <div className="hb-smoothie-cols">
+          <div className="hb-smoothie-col">
+            <ul className="hb-smoothie-ings">
+              {s.ingredients.map((line, k) => {
+                const { qty, name } = splitLine(line)
+                const fruit = fruitOf(name)
+                const on = done.has(k)
+                return (
+                  <li key={k}>
+                    <button type="button" role="checkbox" aria-checked={on} onClick={() => toggle(k)}>
+                      <span className="hb-smoothie-mark">
+                        {on ? (
+                          <span className="hb-smoothie-check">
+                            <Icon icon={Check} size={16} />
+                          </span>
+                        ) : fruit ? (
+                          <Fruit id={fruit} size={26} />
+                        ) : (
+                          <i style={{ background: layerColor(line) }} />
+                        )}
                       </span>
-                    ) : fruit ? (
-                      <Fruit id={fruit} size={26} />
-                    ) : (
-                      <i style={{ background: layerColor(line) }} />
-                    )}
-                  </span>
-                  <span className="min-w-0">
-                    {qty && <b>{qty} </b>}
-                    {name}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        {s.ingredients.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button icon={<Icon icon={ShoppingCart} size={20} />} onClick={onShop}>
-              Auf die Einkaufsliste
-            </Button>
-            {inside.length > 0 && (
-              <button type="button" className="hb-icon-btn" aria-label="Glas leeren" onClick={() => setInside([])}>
-                <Icon icon={RotateCcw} size={20} />
-              </button>
+                      <span className="min-w-0">
+                        {qty && <b>{qty} </b>}
+                        {name}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+            {s.ingredients.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button icon={<Icon icon={ShoppingCart} size={20} />} onClick={onShop}>
+                  Auf die Einkaufsliste
+                </Button>
+                {inside.length > 0 && (
+                  <button type="button" className="hb-icon-btn" aria-label="Glas leeren" onClick={() => setInside([])}>
+                    <Icon icon={RotateCcw} size={20} />
+                  </button>
+                )}
+              </div>
             )}
           </div>
-        )}
-        {s.steps.length > 0 && (
-          <ol className="hb-smoothie-steps">
-            {s.steps.map((t, k) => (
-              <li key={k}>{t}</li>
-            ))}
-          </ol>
-        )}
-        {s.tip && (
-          <p className="hb-smoothie-tip">
-            <Icon icon={Lightbulb} size={18} />
-            <span>{s.tip}</span>
-          </p>
-        )}
+          {(s.steps.length > 0 || s.tip) && (
+            <div className="hb-smoothie-col">
+              {s.steps.length > 0 && (
+                <ol className="hb-smoothie-steps">
+                  {s.steps.map((t, k) => (
+                    <li key={k}>{t}</li>
+                  ))}
+                </ol>
+              )}
+              {s.tip && (
+                <p className="hb-smoothie-tip">
+                  <Icon icon={Lightbulb} size={18} />
+                  <span>{s.tip}</span>
+                </p>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </article>
   )
