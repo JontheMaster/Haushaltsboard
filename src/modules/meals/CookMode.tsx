@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { useMedia } from '../../lib/device'
 import { useNow } from '../../lib/time'
+import { supabase } from '../../lib/supabase'
 import { addTimer, clock, findTimes, remaining, removeTimer, setCookServings, setStep, stopCooking, tickTimers, toggleTimer, useCook, type Timer } from './cookStore'
 import { baseName, isPantry, quantity, type Ingredient } from './ingredients'
 import { MEAL_DEFAULTS } from './MealSettings'
@@ -65,7 +66,11 @@ function CookScreen() {
   // Timer prüfen; abgelaufene piepen alle paar Sekunden, bis man sie wegtippt
   const now = useNow(1000)
   useEffect(() => {
-    if (tickTimers().length) navigator.vibrate?.([300, 150, 300])
+    const finished = tickTimers()
+    if (!finished.length) return
+    navigator.vibrate?.([300, 150, 300])
+    // auch am Fernseher Bescheid geben („Schritt 2 · 20 Minuten“ → „Timer Schritt 2“)
+    for (const t of finished) supabase.rpc('tv_timer_done', { p_label: `Timer ${t.label.split(' · ')[0]}` }).then(() => {})
   }, [now])
   const ringing = timers.some((t) => t.done)
   useEffect(() => {

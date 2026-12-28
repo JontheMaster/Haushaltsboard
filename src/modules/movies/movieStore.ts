@@ -25,6 +25,9 @@ export type Movie = {
   genre_ids: number[]
   poster_path: string | null
   backdrop_path: string | null
+  /** Schriftzug des Titels von TMDB (Kino-Bildschirm) */
+  logo_path: string | null
+  logo_checked_at: string | null
   overview: string | null
   rating_tmdb: number | null
   providers: Providers

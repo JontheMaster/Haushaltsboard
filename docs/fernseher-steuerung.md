@@ -64,7 +64,7 @@ Payload (über `next`, Feld `payload`):
 - Prime: nur Titelseite nach Profilauswahl. Der Launcher drückt nie etwas (Kauf-/Abo-Falle).
 - ZDF: viele JustWatch-Links gehen nicht, dann Suche nach dem Titel. Joyn, Disney+: Links angenommen, mit echten Titeln noch ungetestet.
 - `play` und `next_episode` verhalten sich gleich. ack nach 10–15 s, `state.playback` = playing | title_page | search | app_only | browser (title_page auch, wenn eigentlich die Profilauswahl offen ist).
-- PS4 holt sich den Bildschirm: bei `watch_live` gelöst (28.12.2026, siehe oben), bei `watch_title` noch nicht als getestet gemeldet. Der Hinweis bei Filmen und Serien (`TvPlay.tsx`) bleibt darum vorerst.
+- PS4: seit 28.12.2026 starten auch Filme und Serien bei eingeschalteter PS4 (getestet mit YouTube, ARD, Netflix, Prime), der Hinweis am Board ist weg. Rückmeldung für Titelseite, Suche und „nur App“ nach ca. 16 s, bei Störungen durch die PS4 bis ca. 30 s. Offen: Start aus dem Standby bei laufender PS4.
 - Unbekannter Anbieter mit Link: Philips-Webbrowser (`com.opera.sdk.example`), nicht der „Cast Browser“ (Korrektur 28.12.2026). Moderne Seiten können dort leer bleiben, `playback: 'browser'` heißt nur „Browser ist offen“. Fehlertexte: „<Dienst> ist nicht installiert“, „Unbekannter Anbieter: xyz“, „<Dienst> hat sich nicht geöffnet“.
 - Board zeigt nach dem ack: Läuft / OK drücken / Titel wählen / Im Browser, mit Hinweis darunter (`TvPlay.tsx`); Alexa sagt bei Netflix/Prime „dann einmal OK drücken“.
 
@@ -90,3 +90,26 @@ Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befe
 - `sporteurope`: geht auf diesem Fernseher nicht, `ok: false`, „Sporteurope.TV geht am Fernseher nicht, bitte am Handy öffnen“. Das Board schickt den Befehl darum nicht mehr.
 - Das Board zeigt Hinweise und Fehlertexte seit 28.12.2026 lesbar unter dem Knopf (`WatchPill.tsx`), 15 s lang.
 - RTL: nicht in Joyn, das Board zeigt den Sender ohne Knopf.
+
+## Kinomodus, Hinweise und Startseite (Board-Seite 28.12.2026, Launcher offen)
+
+Alles über den vorhandenen Token (`Authorization: Bearer nfc_…`). Ohne Änderung am Launcher bleibt alles wie bisher.
+
+### Was gerade läuft: `tv` `{ action: 'watch', watch }`
+
+`watch` = `{ status: 'opened' | 'playing' | 'paused' | 'stopped', app, tmdb_id?, kind?: 'movie' | 'show', position_s?, duration_s? }`. Senden bei jedem Wechsel und alle 5 Minuten, solange die App vorn ist. Unbekannte Werte weglassen. Gespeichert in `tv_state.watch`, Rechnung in `_shared/tvWatch.ts` (Tests `src/modules/tv/cinema.test.ts`).
+
+- Endzeit: Länge minus Stand aus der App; ohne Stand zählt die gesehene Zeit (Pausen nicht). Unglaubwürdige Längen (Werbung, Trailer) zählen nicht. Serien ohne Länge haben keine Endzeit. Die Endzeit des laufenden Filmabends (`movie_watched.ends_at`) wird angepasst.
+- Ohne diese Meldungen: Kinomodus ab dem `ack` von `watch_title` für eine Folge- bzw. Filmlänge plus 15 Minuten, oder während eines Filmabends bis zu dessen Ende.
+- `state.screen = 'off'` beendet den Kinomodus.
+
+### Hinweise: Befehl `notice`
+
+Kommt nur, wenn `next` mit `supports: ['notice', 'notice_wake', 'watch']` gefragt hat. Payload: `{ kind: 'timer' | 'leave' | 'drive', title, text, icon, seconds, wake, off_after_s }`. Angelegt von `private.tv_notice` (Trigger auf `timers`, `transit_notified`, `drives`; Kochtimer über die RPC `tv_timer_done`).
+
+- Aufwecken (`wake: true`) nur bei Timern, nie nachts (`settings.night_*`), abschaltbar. Danach geht der Fernseher nach `off_after_s` wieder aus, aber nur, wenn der Hinweis ihn geweckt hat und niemand eine Taste gedrückt hat.
+- Bei Besuch nur Timer. „Losgehen“ nur für Personen mit eingeschalteter Mitteilung „Losgehen“, ohne Termintitel.
+
+### Startseite: Function `tv-home`
+
+`POST {}` → `{ ok, event: { title, who, start, end, time, day: 'heute' | 'morgen', now } | null, timers: [{ label, started_at, ends_at, end }], series: { title, tmdb_id, poster, backdrop, logo } | null }`. Der Filmabend kommt weiter über `movies` `tonight`. Serie starten: `movies` `{ action: 'play', current: true }`. Aktion `logos` (App-Anmeldung) holt fehlende Schriftzüge von TMDB (`movies.logo_path`).

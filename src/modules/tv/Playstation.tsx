@@ -5,12 +5,24 @@ import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
 import { supabase } from '../../lib/supabase'
 import { berlinHHMM, useNow } from '../../lib/time'
-import { useEnabledModules } from '../useModules'
+import { setModuleConfig, useEnabledModules, useModuleConfig } from '../useModules'
+import type { Watch } from '../../../supabase/functions/_shared/tvWatch'
+import { Toggle } from '../../components/Toggle'
 
 // PlayStation-Modus (Wunsch Jonathan 14.12.2026, docs/fernseher-steuerung.md): Board legt Befehle ab (RPC tv_request),
 // der Fernseh-Launcher holt sie über die Edge Function `tv` und meldet den Stand zurück (tv_state, Realtime).
 
-type TvState = { playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string }
+type TvState = {
+  playstation: string | null
+  screen: string | null
+  foreground: string | null
+  playstation_since: string | null
+  updated_at: string
+  /** Film oder Serie, die gerade am Fernseher läuft (Kinomodus) */
+  watch: Watch | null
+  /** was der Launcher schon kann, z. B. notice */
+  supports: string[]
+}
 type TvCommand = {
   id: string
   type: string
@@ -37,10 +49,10 @@ let started = false
 
 function load() {
   Promise.all([
-    supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at').eq('id', 1).maybeSingle(),
-    supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error, state').order('created_at', { ascending: false }).limit(5),
+    supabase.from('tv_state').select('playstation, screen, foreground, playstation_since, updated_at, watch, supports').eq('id', 1).maybeSingle(),
+    supabase.from('tv_commands').select('id, type, created_at, delivered_at, acked_at, ok, error, state').neq('type', 'notice').order('created_at', { ascending: false }).limit(5),
   ]).then(([s, c]) => {
-    state = { tv: (s.data as TvState | null) ?? null, commands: (c.data as TvCommand[] | null) ?? [] }
+    state = { tv: (s.data as unknown as TvState | null) ?? null, commands: (c.data as TvCommand[] | null) ?? [] }
     listeners.forEach((l) => l())
   })
 }
@@ -56,7 +68,7 @@ function start() {
     .subscribe()
 }
 
-function useTv() {
+export function useTv() {
   useEffect(start, [])
   return useSyncExternalStore(
     (cb) => {
@@ -112,8 +124,10 @@ export function usePlaystationSince(): string | null {
  * 14.12.2026: wie der Ast, an derselben Stelle; PlayStation geht vor, der Ast wartet so lange). Wächst herein, rüttelt
  * einmal, die Leuchtleiste glimmt ganz leise. Ohne Text (Wunsch Jonathan), die Uhrzeit steht nur im Vorlese-Text.
  */
-export function PlaystationCorner({ variant }: { variant: 'wall' | 'phone' }) {
-  const since = usePlaystationSince()
+export function PlaystationCorner({ variant, hidden = false }: { variant: 'wall' | 'phone'; hidden?: boolean }) {
+  const on = usePlaystationSince()
+  // läuft danach ein Film, sitzt dort das Popcorn
+  const since = hidden ? null : on
   // nach dem Ausschalten noch kurz da, damit er ausblenden kann
   const [shown, setShown] = useState<string | null>(since)
   useEffect(() => {
@@ -214,6 +228,7 @@ export function TvSettings({ onBack }: { onBack: () => void }) {
           Zeit für Playstation“. Solange sie läuft, steht unten rechts an Wand und Handy ein kleiner Hinweis.
         </p>
       </section>
+      <NoticeSettings supports={tv?.supports ?? []} />
       {commands.length > 0 && (
         <section className="hb-tile hb-tile-static gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-ink">
@@ -227,5 +242,36 @@ export function TvSettings({ onBack }: { onBack: () => void }) {
         </section>
       )}
     </div>
+  )
+}
+
+const NOTICE_DEFAULTS = { notices: {} as Record<string, boolean>, notice_wake: true }
+const NOTICES = [
+  { key: 'timer', label: 'Timer ist fertig' },
+  { key: 'leave', label: 'Jemand muss bald los' },
+  { key: 'drive', label: 'Jemand ist gleich zuhause' },
+]
+
+/** Hinweise am Fernseher (Wunsch Jonathan 28.12.2026): die Datenbank schickt sie (private.tv_notice), der Launcher blendet sie ein */
+function NoticeSettings({ supports }: { supports: string[] }) {
+  const cfg = useModuleConfig('fernseher', NOTICE_DEFAULTS)
+  const on = (key: string) => cfg.notices[key] !== false
+  return (
+    <section className="hb-tile hb-tile-static gap-3">
+      <h3 className="font-semibold text-ink">Hinweise am Fernseher</h3>
+      {!supports.includes('notice') && (
+        <p className="text-label text-ink-muted">Der Fernseher kann das noch nicht. Es geht los, sobald der Launcher aktualisiert ist.</p>
+      )}
+      {NOTICES.map((n) => (
+        <Toggle key={n.key} label={n.label} checked={on(n.key)} onChange={(v) => setModuleConfig('fernseher', { notices: { ...cfg.notices, [n.key]: v } })} />
+      ))}
+      {on('timer') && (
+        <Toggle label="Für Timer kurz einschalten" checked={cfg.notice_wake !== false} onChange={(v) => setModuleConfig('fernseher', { notice_wake: v })} />
+      )}
+      <p className="text-label text-ink-muted">
+        Ist der Fernseher aus, weckt ihn nur ein fertiger Timer. Nach etwa 3 Minuten geht er von selbst wieder aus. Nachts bleibt er aus. „Jemand muss bald
+        los“ gilt nur für Personen, die die Mitteilung „Losgehen“ eingeschaltet haben.
+      </p>
+    </section>
   )
 }

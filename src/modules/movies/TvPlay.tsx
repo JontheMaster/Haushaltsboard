@@ -2,7 +2,7 @@ import { Check, Play, Tv } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
-import { usePlaystationSince, useTvCommand } from '../tv/Playstation'
+import { useTvCommand } from '../tv/Playstation'
 import { useEnabledModules } from '../useModules'
 import { playOnTv } from './movieStore'
 
@@ -17,18 +17,16 @@ type Play = {
   bad: boolean
   /** kurzer Text am Knopf, null = Ruhezustand */
   label: string | null
-  /** längerer Hinweis (Fehler, Leihen, PlayStation) */
+  /** längerer Hinweis (Fehler, Leihen) */
   hint: string | undefined
   start: () => void
 }
 
 function useTvPlay(movieId: string | null, service: string | null): Play {
   const enabled = useEnabledModules()
-  const psSince = usePlaystationSince()
   const [id, setId] = useState<string | null>(null)
   const [service2, setService2] = useState<string | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
-  const [psWarn, setPsWarn] = useState(false)
   const [sending, setSending] = useState(false)
   const cmd = useTvCommand(id)
   const ok = cmd?.status === 'ok'
@@ -50,46 +48,40 @@ function useTvPlay(movieId: string | null, service: string | null): Play {
             : undefined
   // Rückmeldung 10 s stehen lassen (Fehler und Hinweise 15 s), dann wieder der Knopf
   useEffect(() => {
-    if (!done && !psWarn) return
+    if (!done) return
     const t = setTimeout(
       () => {
         setId(null)
         setFailed(null)
-        setPsWarn(false)
       },
       failed || pbHint ? 15_000 : 10_000,
     )
     return () => clearTimeout(t)
-  }, [done, psWarn, failed, pbHint])
+  }, [done, failed, pbHint])
   const busy = sending || (!!cmd && !done)
   // kurz, was jetzt zu tun ist (der runde Knopf hat keinen Platz für den Hinweis)
   const okLabel = !pb || pb === 'playing' ? 'Läuft' : pb === 'title_page' ? 'OK drücken' : pb === 'browser' ? 'Im Browser' : 'Titel wählen'
-  !pb || pb === 'playing' ? 'Läuft' : pb === 'title_page' ? 'Titelseite' : pb === 'search' ? 'Suche offen' : pb === 'browser' ? 'Im Browser' : 'App offen'
-  const label = psWarn ? 'Erst PS aus' : ok ? okLabel : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : busy ? 'Weckt …' : null
-  const hint = psWarn
-    ? 'Die PlayStation ist an und holt sich den Fernseher zurück.'
-    : failed
-      ? failed
-      : pbHint
-        ? pbHint
-        : bad
-          ? cmd?.status === 'error'
-            ? `Fernseher: ${cmd.error ?? 'Fehler'}`
-            : 'Keine Rückmeldung vom Fernseher.'
-          : cmd?.status === 'delivered'
-            ? `${service2 ?? 'Die App'} startet, das dauert bis zu einer Minute.`
-            : undefined
+  const label = ok ? okLabel : bad ? 'Klappt nicht' : cmd?.status === 'delivered' ? `${cmd.waitedS ?? 0} s` : busy ? 'Weckt …' : null
+  const hint = failed
+    ? failed
+    : pbHint
+      ? pbHint
+      : bad
+        ? cmd?.status === 'error'
+          ? `Fernseher: ${cmd.error ?? 'Fehler'}`
+          : 'Keine Rückmeldung vom Fernseher.'
+        : cmd?.status === 'delivered'
+          ? `${service2 ?? 'Die App'} startet, das dauert bis zu einer Minute.`
+          : undefined
   return {
     available: !!enabled?.has('fernseher') && !!movieId,
     busy,
     ok,
-    bad: bad || psWarn,
+    bad,
     label,
     hint,
     start: async () => {
       if (busy || !movieId) return
-      if (psSince && !psWarn) return setPsWarn(true)
-      setPsWarn(false)
       setFailed(null)
       setSending(true)
       const r = await playOnTv(movieId, service)

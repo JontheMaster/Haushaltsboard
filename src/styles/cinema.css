@@ -1,0 +1,272 @@
+/* Kinomodus (src/modules/tv/Cinema.tsx): Popcorn oder kleiner Fernseher unten links wie Ast und PlayStation,
+   dazu der Kino-Bildschirm statt des Bildschirmschoners. */
+.hb-kino {
+  position: fixed;
+  left: var(--space-2);
+  bottom: 0;
+  z-index: 30;
+  width: 108px;
+  height: 108px;
+  pointer-events: none;
+  transform-origin: 30% 100%;
+  animation: hb-ps-grow var(--dur-calm) var(--ease-spring) both;
+}
+.hb-kino.is-phone {
+  width: 66px;
+  height: 66px;
+  bottom: calc(66px + env(safe-area-inset-bottom));
+}
+.hb-kino.is-leaving {
+  animation: hb-ps-leave 600ms var(--ease-out) both;
+}
+.hb-kino svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.hb-kino-bag {
+  fill: #fff;
+  stroke: var(--brick-600);
+  stroke-width: 2;
+}
+.hb-kino-stripe,
+.hb-kino-rim {
+  fill: var(--brick-600);
+}
+.hb-kino-corn,
+.hb-kino-pop {
+  fill: var(--honey-200);
+  stroke: var(--honey-600);
+  stroke-width: 1.5;
+}
+.hb-kino-corn-shade {
+  fill: var(--apricot-400);
+  opacity: 0.6;
+}
+/* alle paar Sekunden hüpft ein Popcorn, sonst ist Ruhe */
+.hb-kino-pop {
+  transform-origin: 54px 46px;
+  animation: hb-kino-pop 9s var(--ease-out) 1.5s infinite;
+}
+.hb-kino-case {
+  fill: var(--apricot-600);
+}
+.hb-kino-glass {
+  fill: var(--pine-600, #31525b);
+  animation: hb-kino-flicker 5s ease-in-out infinite;
+}
+.hb-kino-play {
+  fill: var(--honey-200);
+}
+.hb-kino-antenna,
+.hb-kino-legs,
+.hb-kino-grille {
+  fill: none;
+  stroke: var(--ember-600);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.hb-kino-grille {
+  stroke-width: 2;
+}
+.hb-kino-knob {
+  fill: var(--ember-600);
+}
+.hb-kino.is-paused .hb-kino-pop,
+.hb-kino.is-paused .hb-kino-glass {
+  animation: none;
+}
+@keyframes hb-kino-pop {
+  0% {
+    transform: none;
+  }
+  5% {
+    transform: translate(-6px, -30px) rotate(-120deg);
+  }
+  10%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes hb-kino-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.82;
+  }
+  60% {
+    opacity: 0.94;
+  }
+}
+
+/* ── Kino-Bildschirm ── immer dunkel, unabhängig vom Theme (wie der Bildschirmschoner) */
+.hb-cinema {
+  overflow: hidden;
+  color: #fff;
+}
+.hb-cinema-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 25%;
+  filter: brightness(0.72);
+  animation:
+    hb-cinema-in 2.4s var(--ease-out) both,
+    hb-cinema-drift 90s ease-in-out infinite alternate;
+}
+.hb-cinema-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.35) 45%, transparent 75%), linear-gradient(to right, rgb(0 0 0 / 0.55), transparent 60%);
+}
+/* Kinobalken fahren herein */
+.hb-cinema::before,
+.hb-cinema::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  height: 6%;
+  background: #000;
+  animation: hb-cinema-bar 1.6s var(--ease-out) 300ms both;
+}
+.hb-cinema::before {
+  top: 0;
+  --from: -100%;
+}
+.hb-cinema::after {
+  bottom: 0;
+  --from: 100%;
+}
+.hb-cinema-title {
+  position: absolute;
+  left: var(--space-7);
+  bottom: calc(6% + var(--space-7));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  width: min(56%, 620px);
+  text-align: left;
+  animation: hb-cinema-rise 1.4s var(--ease-out) 900ms both;
+}
+.hb-cinema-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 18px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.hb-cinema-logo {
+  max-width: 100%;
+  max-height: 190px;
+  object-fit: contain;
+  object-position: 0 100%;
+  /* dunkle Schriftzüge bleiben so auf dunklem Bild lesbar */
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.55)) drop-shadow(0 2px 14px rgb(0 0 0 / 0.6));
+}
+.hb-cinema-name {
+  font-family: var(--font-display);
+  font-size: 60px;
+  line-height: 64px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.hb-cinema-end {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.hb-cinema-bar {
+  width: 320px;
+  max-width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.25);
+}
+.hb-cinema-bar i {
+  display: block;
+  height: 100%;
+  background: var(--apricot-400);
+  transform-origin: 0 50%;
+  transition: transform 1s linear;
+}
+.hb-cinema-clock {
+  position: absolute;
+  right: var(--space-7);
+  bottom: calc(6% + var(--space-7));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 18px;
+  font-weight: 500;
+  opacity: 0.85;
+  animation: hb-fade-in 1.4s var(--ease-out) 1.2s backwards;
+}
+.hb-cinema-clock b {
+  font-family: var(--font-display);
+  font-size: 56px;
+  line-height: 60px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 699px) {
+  .hb-cinema-title {
+    left: var(--space-5);
+    width: calc(100% - 2 * var(--space-5));
+  }
+  .hb-cinema-clock {
+    top: calc(6% + var(--space-5));
+    right: var(--space-5);
+    bottom: auto;
+  }
+}
+@keyframes hb-cinema-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hb-cinema-drift {
+  from {
+    transform: scale(1.02);
+  }
+  to {
+    transform: scale(1.1) translateX(-1.5%);
+  }
+}
+@keyframes hb-cinema-bar {
+  from {
+    transform: translateY(var(--from));
+  }
+}
+@keyframes hb-cinema-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-kino,
+  .hb-kino.is-leaving,
+  .hb-kino-pop,
+  .hb-kino-glass,
+  .hb-cinema-picture,
+  .hb-cinema::before,
+  .hb-cinema::after,
+  .hb-cinema-title,
+  .hb-cinema-clock {
+    animation: none;
+  }
+}

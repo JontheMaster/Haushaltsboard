@@ -31,11 +31,11 @@ const TWIGS = [
 ]
 
 /** Kleiner gezeichneter Ast mit Lichtern unten links in der Ecke, nur solange er an ist; wächst herein, verschwindet sanft */
-export function AstCorner({ variant }: { variant: 'wall' | 'phone' }) {
+export function AstCorner({ variant, hidden = false }: { variant: 'wall' | 'phone'; hidden?: boolean }) {
   // PlayStation geht vor (Wunsch Jonathan 14.12.2026): solange sie läuft, sitzt dort der Controller, der Ast wartet
   const astOn = useAstOn()
   const playstation = usePlaystationSince()
-  const on = astOn && !playstation
+  const on = astOn && !playstation && !hidden
   // nach dem Ausschalten noch kurz da, damit er ausblenden kann
   const [shown, setShown] = useState(on)
   useEffect(() => {

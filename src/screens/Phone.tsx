@@ -50,6 +50,7 @@ import { FilmsPage } from '../modules/movies/FilmsPage'
 import { takeFilmsLink, useOpenFilms } from '../modules/movies/movieStore'
 import { AstCorner } from '../modules/ast/Ast'
 import { PlaystationCorner } from '../modules/tv/Playstation'
+import { CinemaCorner, useCinema } from '../modules/tv/Cinema'
 
 type Tab = 'start' | 'woche' | 'todos' | 'einkauf' | 'essen' | 'finanzen'
 
@@ -120,6 +121,7 @@ export function Phone({ weather }: { weather: Weather | null }) {
 
   // Ausgeschaltete Module verlieren ihren Reiter
   const enabled = useEnabledModules()
+  const cinema = useCinema()
   // Finanzen: nur wer es für sich eingeschaltet hat, nie im Besuchsmodus
   const { me } = useMembers()
   const { profile: finProfile } = useFinProfile(me.id)
@@ -264,8 +266,9 @@ export function Phone({ weather }: { weather: Weather | null }) {
 
         {sheet && <TodoSheet todo={sheet.todo} onClose={() => setSheet(null)} onSaved={showToast} />}
         {toast && <Toast key={toast.id} message={toast.message} action={toast.action} onDone={hideToast} />}
-        <AstCorner variant="phone" />
-        <PlaystationCorner variant="phone" />
+        <AstCorner variant="phone" hidden={!!cinema} />
+        <PlaystationCorner variant="phone" hidden={!!cinema} />
+        <CinemaCorner variant="phone" cinema={cinema} />
         <CookMode />
         <Celebration />
         <WeekRecap />

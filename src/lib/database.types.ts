@@ -698,6 +698,8 @@ export type Database = {
           prices_checked_at: string | null
           watching_since: string | null
           tv_info: Json | null
+          logo_path: string | null
+          logo_checked_at: string | null
         }
         Insert: { title: string; status?: string; kind?: string }
         Update: { status?: string }
@@ -756,7 +758,7 @@ export type Database = {
         Relationships: [Rel<'dominion_games_created_by_fkey', 'created_by', 'members'>]
       }
       tv_state: {
-        Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string }
+        Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string; watch: Json | null; supports: string[] }
         Insert: { id?: number }
         Update: { playstation?: string | null }
         Relationships: []
@@ -980,6 +982,7 @@ export type Database = {
       bought_set_days: { Args: { p_id: string; p_days: number | null; p_warn?: number; p_icon?: string }; Returns: undefined }
       // Filme: Sterne eintragen, ohne die Bewertung der anderen Person zu überschreiben (0 = nicht mitgeschaut)
       // Fernseher: Befehl für den Launcher ablegen (nie doppelt offen)
+      tv_timer_done: { Args: { p_label: string }; Returns: boolean }
       tv_request: { Args: { p_type: string; p_source?: string; p_payload?: Json }; Returns: string }
       // Sport: Anbieter eines Spiels von Hand wählen (null = automatisch, 'none' = läuft nicht bei uns)
       sport_set_watch: { Args: { p_id: string; p_provider: string | null }; Returns: undefined }

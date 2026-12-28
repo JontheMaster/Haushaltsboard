@@ -36,6 +36,7 @@ import { useMovieHints } from '../modules/movies/movieStore'
 import { setQuietMode } from '../lib/sharedPoll'
 import { AstCorner } from '../modules/ast/Ast'
 import { PlaystationCorner } from '../modules/tv/Playstation'
+import { CinemaCorner, CinemaScreen, useCinema } from '../modules/tv/Cinema'
 
 type View = 'heute' | 'woche' | 'abfahrten' | 'essen' | 'finanzen' | 'filme'
 // So breit rechnet die Seite am Wand-Tablet (siehe unten): auf dem neuen 16:10-Tablet sind die Elemente damit
@@ -138,6 +139,7 @@ export function Board({ weather }: { weather: Weather | null }) {
   const finWall = useWallFinance(enabled?.has('finanzen') === true && !settings?.visit_mode)
   const view: View = chosenView === 'finanzen' && !finWall ? 'heute' : chosenView
   const now = useNow(30_000)
+  const cinema = useCinema()
   // Beim Kochen bleiben Nachtmodus und Bildschirmschoner aus
   const cooking = useCook().session !== null
   // Morgen-Briefing (nur am Wand-Tablet, zu den Uhrzeiten aus den Einstellungen) geht vor Nachtmodus und Bildschirmschoner.
@@ -344,8 +346,9 @@ export function Board({ weather }: { weather: Weather | null }) {
           })}
         </main>
       )}
-      <AstCorner variant="wall" />
-      <PlaystationCorner variant="wall" />
+      <AstCorner variant="wall" hidden={!!cinema} />
+      <PlaystationCorner variant="wall" hidden={!!cinema} />
+      <CinemaCorner variant="wall" cinema={cinema} />
       <CookMode />
       <Celebration />
       {/* Timer (z. B. Waschmaschine) fertig: das Wand-Tablet meldet sich laut */}
@@ -363,7 +366,8 @@ export function Board({ weather }: { weather: Weather | null }) {
       )}
       <WeekRecap />
       {toast && <Toast key={toast.id} message={toast.message} onDone={hideToast} />}
-      {saverOn && <Screensaver onClose={closeSaver} weather={weather} />}
+      {/* läuft ein Film oder die Serie: Kino-Bildschirm statt Fotos */}
+      {saverOn && (cinema ? <CinemaScreen cinema={cinema} onClose={closeSaver} /> : <Screensaver onClose={closeSaver} weather={weather} />)}
       {nightActive && (
         <NightScreen
           onWake={() => {

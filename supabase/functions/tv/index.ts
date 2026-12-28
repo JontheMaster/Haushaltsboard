@@ -1,50 +1,22 @@
 // Fernseh-Launcher (PlayStation-Modus, Wunsch Jonathan 14.12.2026, docs/fernseher-steuerung.md).
 // Der Launcher fragt mit seinem Kurzbefehl-Token (Authorization: Bearer nfc_…) und bekommt immer HTTP 200 mit JSON (401 bei ungültigem Token):
-//   POST { action: 'next' }  → Long-Polling: wartet bis zu 25 s auf einen offenen Befehl, liefert ihn genau einmal aus
+//   POST { action: 'next', supports?: ['notice', 'notice_wake', 'watch'] }  → Long-Polling: wartet bis zu 25 s auf einen offenen Befehl, liefert ihn genau einmal aus
 //                              { ok, command: { id, type, created_at, expires_at, payload } | null }
 //                              type playstation | power_on | watch_live (payload { provider: 'joyn', channel: 'sport1', title }), sonst payload null
+//                              notice (payload { kind, title, text, icon, seconds, wake, off_after_s }) nur, wenn der Launcher es in supports nennt
 //   POST { action: 'ack', id, ok, state?, error? } → Rückmeldung zum Befehl speichern, Stand übernehmen
+//   POST { action: 'watch', watch: { status: opened|playing|paused|stopped, app?, tmdb_id?, kind?: movie|show, position_s?, duration_s? } }
+//                              → was gerade läuft (Kinomodus am Board, echte Endzeit des Filmabends)
 //   POST { action: 'state', state: { playstation, screen, foreground? } } → aktueller Stand (PS4 an/aus, auch per Controller)
 // Befehle legen App-Knopf und Alexa über die RPC tv_request an (verfallen nach 60 s, nie doppelt offen).
 // verify_jwt aus, Schutz über den Token (member_tokens, nur SHA-256-Hash gespeichert).
 import { adminClient } from '../_shared/http.ts'
+import { launcherAllowed } from '../_shared/launcherAuth.ts'
+import { applyReport, endsAtOf, type Report, type Watch } from '../_shared/tvWatch.ts'
 
 const db = adminClient()
 const WAIT_MS = 25_000
 const STEP_MS = 2_000
-
-async function sha256Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-// geprüfte Tokens 5 Min pro Instanz merken (Long-Polling fragt etwa alle 25 s)
-const checked = new Map<string, number>()
-
-/** gültiger Token einer Person (nicht das Tablet) */
-async function allowed(req: Request): Promise<boolean> {
-  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
-  if (!/^nfc_[0-9a-f]{48}$/.test(token)) return false
-  if ((checked.get(token) ?? 0) > Date.now()) return true
-  const { data } = await db
-    .from('member_tokens')
-    .select('id, member')
-    .eq('token_hash', await sha256Hex(token))
-    .eq('revoked', false)
-    .maybeSingle()
-  if (!data) return false
-  const { data: m } = await db.from('members').select('is_board').eq('id', data.member).maybeSingle()
-  if (!m || m.is_board) return false
-  // last_used_at höchstens alle 10 Min schreiben (Long-Polling fragt sehr oft)
-  await db
-    .from('member_tokens')
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', data.id)
-    .or(`last_used_at.is.null,last_used_at.lt.${new Date(Date.now() - 10 * 60_000).toISOString()}`)
-  if (checked.size > 50) checked.clear()
-  checked.set(token, Date.now() + 5 * 60_000)
-  return true
-}
 
 type State = { playstation?: string; screen?: string; foreground?: string }
 
@@ -61,7 +33,64 @@ async function saveState(state: State | undefined) {
     foreground: typeof state.foreground === 'string' ? state.foreground.slice(0, 120) : undefined,
     playstation_since: since,
     updated_at: new Date().toISOString(),
+    // Fernseher aus: es läuft auch kein Film mehr
+    ...(state.screen === 'off' ? { watch: null } : {}),
   })
+}
+
+/** Was der Launcher kann (Hinweise, Aufwecken …), nur bei Änderung schreiben */
+let knownSupports: string | null = null
+async function saveSupports(list: unknown) {
+  const supports = Array.isArray(list)
+    ? [...new Set(list.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 30)))].sort().slice(0, 20)
+    : []
+  if (knownSupports === supports.join()) return
+  await db.from('tv_state').update({ supports }).eq('id', 1)
+  knownSupports = supports.join()
+}
+
+const SAME_NIGHT_MS = 12 * 3600_000
+
+/** Meldung vom Fernseher einrechnen und die Endzeit des laufenden Filmabends anpassen */
+async function saveWatch(report: Report, live = true) {
+  const now = Date.now()
+  const { data: cur } = await db.from('tv_state').select('watch').eq('id', 1).maybeSingle()
+  const prev = (cur?.watch ?? null) as Watch | null
+  const id = report.tmdb_id ?? prev?.tmdb_id
+  const kind = report.tmdb_id ? (report.kind ?? 'movie') : prev?.kind
+  const { data: movie } = id ? await db.from('movies').select('id, runtime').eq('tmdb_id', id).eq('kind', kind).maybeSingle() : { data: null }
+  const next = movie ? applyReport(prev, report, movie.runtime, now) : null
+  await db
+    .from('tv_state')
+    .update({ watch: next ? { ...next, live } : null })
+    .eq('id', 1)
+  const ends = next?.kind === 'movie' && live ? endsAtOf(next, now) : null
+  if (!ends || !movie) return
+  const { data: night } = await db
+    .from('movie_watched')
+    .select('id, ends_at')
+    .eq('movie_id', movie.id)
+    .gt('started_at', new Date(now - SAME_NIGHT_MS).toISOString())
+    .order('started_at', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+  // kleine Abweichungen nicht schreiben (jede Änderung lädt die Filme auf allen Geräten neu)
+  if (night && Math.abs(Date.parse(night.ends_at) - Date.parse(ends)) >= 60_000) await db.from('movie_watched').update({ ends_at: ends }).eq('id', night.id)
+}
+
+const STATUSES = ['opened', 'playing', 'paused', 'stopped']
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+
+function readReport(w: Record<string, unknown> | undefined): Report | null {
+  if (!w || !STATUSES.includes(String(w.status))) return null
+  return {
+    status: w.status as Report['status'],
+    app: typeof w.app === 'string' ? w.app.slice(0, 120) : null,
+    tmdb_id: num(w.tmdb_id),
+    kind: w.kind === 'show' || w.kind === 'tv' ? 'tv' : w.kind === 'movie' ? 'movie' : null,
+    position_s: num(w.position_s),
+    duration_s: num(w.duration_s),
+  }
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -82,12 +111,15 @@ const reply = (body: unknown, status = 200) => Response.json(body, { status })
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return reply({ ok: false, error: 'Nur POST' }, 405)
   try {
-    if (!(await allowed(req))) return reply({ ok: false, error: 'Token ungültig oder widerrufen' }, 401)
+    if (!(await launcherAllowed(req))) return reply({ ok: false, error: 'Token ungültig oder widerrufen' }, 401)
     const body = await req.json().catch(() => ({}))
-    if (body.action === 'next') return reply(await next())
+    if (body.action === 'next') {
+      await saveSupports(body.supports)
+      return reply(await next())
+    }
     if (body.action === 'ack') {
       if (typeof body.id !== 'string') return reply({ ok: false, error: 'id fehlt' })
-      await db
+      const { data: cmd } = await db
         .from('tv_commands')
         .update({
           acked_at: new Date().toISOString(),
@@ -96,7 +128,30 @@ Deno.serve(async (req) => {
           state: body.state ?? null,
         })
         .eq('id', body.id)
+        .select('type, payload')
+        .maybeSingle()
       await saveState(body.state)
+      // Titel geöffnet: ab jetzt Kinomodus, bis der Launcher etwas anderes meldet. Sport und PlayStation beenden ihn.
+      if (cmd && body.ok === true) {
+        const p = (cmd.payload ?? {}) as { tmdb_id?: number; kind?: string }
+        if (cmd.type === 'watch_title' && p.tmdb_id)
+          await saveWatch(
+            {
+              status: body.state?.playback === 'playing' ? 'playing' : 'opened',
+              app: typeof body.state?.foreground === 'string' ? body.state.foreground : null,
+              tmdb_id: p.tmdb_id,
+              kind: p.kind === 'show' ? 'tv' : 'movie',
+            },
+            false,
+          )
+        else if (cmd.type === 'watch_live' || cmd.type === 'playstation') await db.from('tv_state').update({ watch: null }).eq('id', 1)
+      }
+      return reply({ ok: true })
+    }
+    if (body.action === 'watch') {
+      const report = readReport(body.watch)
+      if (!report) return reply({ ok: false, error: 'watch.status fehlt' })
+      await saveWatch(report)
       return reply({ ok: true })
     }
     if (body.action === 'state') {
