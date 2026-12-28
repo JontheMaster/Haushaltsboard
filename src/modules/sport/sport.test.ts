@@ -11,7 +11,7 @@ import {
   tvRowMatches,
 } from '../../../supabase/functions/_shared/sport.ts'
 import { canWatch, dayGames, followed, goalLines, nextGames, shortDay, sortGames, wallGames, winner, type Game } from './logic'
-import { providersOf, tvOrder, tvProvider } from './providers'
+import { phoneStream, providersOf, tvOrder, tvProvider } from './providers'
 
 const team = (id: string) => ({ id, name: id, logo: null, flag: null })
 const game = (p: Partial<Game>): Game => ({
@@ -209,13 +209,14 @@ describe('Fernseher', () => {
     expect(canWatch(game({}), at('2027-01-20T19:29:00Z'))).toBe(false)
     expect(canWatch(game({}), at('2027-01-20T19:31:00Z'))).toBe(true)
   })
-  it('Befehle: Sender über Joyn, Prime ohne Link, ProA mit Stream-Seite', () => {
-    const order = (g: Game) => tvOrder(g, tvProvider(g)!, 'A – B')
+  it('Befehle: Sender über Joyn, Prime ohne Link, Sporteurope.TV nur am Handy', () => {
+    const order = (g: Game) => tvOrder(tvProvider(g)!, 'A – B')
     expect(order(game({ broadcasts: ['zdf'] }))).toMatchObject({ type: 'watch_live', payload: { provider: 'joyn', channel: 'zdf' } })
     expect(order(game({ broadcasts: ['prime'] }))!.payload).not.toHaveProperty('url')
-    expect(order(game({ broadcasts: ['sporteurope'], stream_url: 'https://sporteurope.tv/x' }))).toMatchObject({
-      type: 'watch_title',
-      payload: { url: 'https://sporteurope.tv/x' },
-    })
+    expect(order(game({ broadcasts: ['magentasport'] }))).toMatchObject({ type: 'watch_title', payload: { provider: 'magentasport' } })
+    const proa = game({ broadcasts: ['sporteurope'], stream_url: 'https://sporteurope.tv/x' })
+    expect(tvProvider(proa)).toBeNull()
+    expect(phoneStream(proa)).toBe('https://sporteurope.tv/x')
+    expect(phoneStream(game({ broadcasts: ['zdf'], stream_url: 'https://sporteurope.tv/x' }))).toBeNull()
   })
 })

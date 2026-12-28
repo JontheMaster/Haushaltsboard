@@ -201,6 +201,31 @@
   }
 }
 /* „Schauen“ oben rechts (15.12.2026, Wunsch Jonathan: wenig Platz, schick): kleine Pille, Tippfläche 44 px */
+/* Hinweis unter dem Knopf: was am Fernseher noch zu tun ist */
+.hb-watch {
+  position: relative;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+}
+.hb-watch-hint {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 240px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: var(--shadow-lift);
+  animation: hb-fade-in var(--dur-base) var(--ease-out) both;
+}
 .hb-dart-watch {
   position: relative;
   flex: none;

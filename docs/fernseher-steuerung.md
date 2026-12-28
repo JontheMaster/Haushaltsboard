@@ -29,10 +29,10 @@ Angaben vom Fernseh-Launcher (eigenes Repo), damit das Board richtig wartet:
 
 - Payload `{ provider, channel, title }`. Sport1 öffnet `https://www.joyn.de/play/live-tv?channel_id=115` gezielt in der Joyn-App (`de.prosiebensat1digital.seventv`) und landet direkt im Livestream, ohne Login.
 - Bekannte Sender bei `provider: 'joyn'`: sport1, eurosport1, prosieben, sat1, kabeleins, sixx, prosiebenmaxx, sat1gold, kabeleinsdoku, dmax, tlc, welt, zdf, zdfinfo, zdfneo, ard/daserste, tagesschau24, arte, 3sat, redbulltv, nflnetwork, tennischannel (Groß/klein, Leerzeichen und Punkte egal).
-- Dauer bis zum Bild: Joyn läuft schon ca. 5 s, Joyn geschlossen (Normalfall) ca. 37 s. Der Launcher schickt `ack` erst, wenn der Stream läuft. Das Board wartet nach dem Abholen bis 60 s (`ACK_WAIT_MS` in `src/modules/tv/Playstation.tsx`), zählt am Knopf die Sekunden mit („Sport1 startet … 12 s“) und zeigt danach „Keine Rückmeldung vom Fernseher“.
+- Dauer bis zum Bild (gemessen 28.12.2026): Joyn läuft schon ca. 10 s, Kaltstart knapp 30 s, Fehler spätestens nach ca. 56 s. Der Launcher schickt `ack` erst, wenn der Stream läuft. Das Board wartet nach dem Abholen bis 60 s (`ACK_WAIT_MS` in `src/modules/tv/Playstation.tsx`), zählt am Knopf die Sekunden mit („Sport1 startet … 12 s“) und zeigt danach „Keine Rückmeldung vom Fernseher“.
 - Fehler (ok: false): unbekannter Sender → Joyn öffnet den Live-Bereich mit Hinweis „<Sender> auswählen“; anderer Anbieter → „unbekannter Anbieter“; Joyn fehlt → „Joyn nicht installiert“; unbekannter Befehl → „unbekannter Befehl“. Das Board zeigt den Text als „Fernseher: …“.
 - Alexa (19.12.2026): „Alexa, sag unserem Haushalt, es ist Zeit für Dart“ (Intent `DartSchauen`) legt denselben Befehl an: `{ provider: 'joyn', channel: 'sport1', title }`, Titel = heutiger Spieltag aus `darts_days` (z. B. „WM · Tag 9“), sonst „Dart“. Alexa antwortet sofort und wartet nicht auf die Rückmeldung.
-- Offen: Ist die PS4 an, holt sie sich per HDMI-CEC den Bildschirm zurück, sobald Joyn startet. Im Launcher noch nicht gelöst. Das Board zeigt unter „Jetzt schauen“ den Hinweis, die PlayStation vorher auszuschalten.
+- PS4 und HDMI-CEC: seit 28.12.2026 im Launcher gelöst und getestet, `watch_live` klappt auch bei eingeschalteter PS4 (Bild nach 36–43 s). Der Hinweis, die PlayStation vorher auszuschalten, ist bei „Jetzt schauen“ entfernt. Offen ist nur der Start aus dem Standby bei laufender PS4.
 
 ## Titel öffnen (`watch_title`), Board-Seite 20.12.2026
 
@@ -64,11 +64,11 @@ Payload (über `next`, Feld `payload`):
 - Prime: nur Titelseite nach Profilauswahl. Der Launcher drückt nie etwas (Kauf-/Abo-Falle).
 - ZDF: viele JustWatch-Links gehen nicht, dann Suche nach dem Titel. Joyn, Disney+: Links angenommen, mit echten Titeln noch ungetestet.
 - `play` und `next_episode` verhalten sich gleich. ack nach 10–15 s, `state.playback` = playing | title_page | search | app_only | browser (title_page auch, wenn eigentlich die Profilauswahl offen ist).
-- PS4 holt sich den Bildschirm: App wird bis zu zweimal neu geöffnet (auch bei watch_live), noch ungetestet.
-- Unbekannter Anbieter mit Link: „Cast Browser“. Fehlertexte: „<Dienst> ist nicht installiert“, „Unbekannter Anbieter: xyz“, „<Dienst> hat sich nicht geöffnet“.
+- PS4 holt sich den Bildschirm: bei `watch_live` gelöst (28.12.2026, siehe oben), bei `watch_title` noch nicht als getestet gemeldet. Der Hinweis bei Filmen und Serien (`TvPlay.tsx`) bleibt darum vorerst.
+- Unbekannter Anbieter mit Link: Philips-Webbrowser (`com.opera.sdk.example`), nicht der „Cast Browser“ (Korrektur 28.12.2026). Moderne Seiten können dort leer bleiben, `playback: 'browser'` heißt nur „Browser ist offen“. Fehlertexte: „<Dienst> ist nicht installiert“, „Unbekannter Anbieter: xyz“, „<Dienst> hat sich nicht geöffnet“.
 - Board zeigt nach dem ack: Läuft / OK drücken / Titel wählen / Im Browser, mit Hinweis darunter (`TvPlay.tsx`); Alexa sagt bei Netflix/Prime „dann einmal OK drücken“.
 
-## Sport (Board-Seite 27.12.2026): was der Launcher dafür können sollte
+## Sport (Board-Seite 27.12.2026, Launcher 28.12.2026)
 
 Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befehle:
 
@@ -77,12 +77,16 @@ Das Modul Sport schickt am Spieltag ab 30 Minuten vor Beginn dieselben zwei Befe
 | Das Erste, ZDF, ProSieben, ProSieben Maxx, Sat.1, Sport1 | `watch_live` | `{ provider: 'joyn', channel: 'ard' / 'zdf' / 'prosieben' / 'prosiebenmaxx' / 'sat1' / 'sport1', title }` |
 | Prime Video | `watch_title` | `{ provider: 'prime', service, title, kind: 'live', mode: 'play' }` ohne `url` |
 | MagentaSport | `watch_title` | `{ provider: 'magentasport', url: 'https://www.magentasport.de', … }` |
-| Sporteurope.TV | `watch_title` | `{ provider: 'sporteurope', url: 'https://sporteurope.tv/<verein>', … }` |
+| Sporteurope.TV | keiner | kein Fernseher-Knopf, am Handy stattdessen der Link zum Stream („Am Handy“) |
 
 `title` ist die Paarung, z. B. „FC Bayern – Real Betis“, `kind: 'live'` ist neu.
 
-Offen im Launcher-Projekt:
+### Stand Launcher Sport (Bericht 28.12.2026, am Fernseher getestet, noch nicht über das Board)
 
-1. `kind: 'live'` ohne `url` bei Prime: App öffnen, möglichst mit Suche nach `title`, `playback: 'search'` oder `'app_only'` melden. Nie selbst OK drücken.
-2. `magentasport` und `sporteurope` als bekannte Anbieter: installierte App öffnen, sonst den Link im Browser (`playback: 'browser'`).
-3. RTL: nicht in Joyn. Nur nötig, falls es RTL+ am Fernseher gibt; bis dahin zeigt das Board den Sender ohne Knopf.
+- `watch_live` über Joyn: sport1, ard, zdf laufen ohne Konto. prosieben, prosiebenmaxx und sat1 brauchen eine kostenlose Joyn-Anmeldung am Fernseher, sonst `ok: false`, „Bitte am Fernseher bei Joyn anmelden (kostenlos)“.
+- Dauer: Kaltstart knapp 30 s, läuft Joyn schon ca. 10 s. Fehler kommen spätestens nach ca. 56 s, die 60 s Wartezeit (`ACK_WAIT_MS`) also nicht verkürzen.
+- Prime mit `kind: 'live'` ohne `url`: öffnet nach der Profilauswahl die Suche mit `title`, `playback: 'search'`. Hinweis am Board: „Profil und Spiel am Fernseher wählen.“
+- `magentasport`: öffnet die App, `playback: 'app_only'`. Hinweis: „Spiel am Fernseher wählen.“
+- `sporteurope`: geht auf diesem Fernseher nicht, `ok: false`, „Sporteurope.TV geht am Fernseher nicht, bitte am Handy öffnen“. Das Board schickt den Befehl darum nicht mehr.
+- Das Board zeigt Hinweise und Fehlertexte seit 28.12.2026 lesbar unter dem Knopf (`WatchPill.tsx`), 15 s lang.
+- RTL: nicht in Joyn, das Board zeigt den Sender ohne Knopf.

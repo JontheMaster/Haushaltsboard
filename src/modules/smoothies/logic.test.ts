@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matches, shopRows, splitLine, toLines } from './logic'
+import { fruitsOf, isComplete, layerColor, matches, shopRows, splitLine, toLines } from './logic'
 
 describe('splitLine', () => {
   it.each([
@@ -47,4 +47,30 @@ it('sucht in Name und Zutaten', () => {
 it('zerlegt Textfelder in Zeilen', () => {
   expect(toLines('1. Schälen\n\n2) Mixen', true)).toEqual(['Schälen', 'Mixen'])
   expect(toLines('4 Kiwis\n')).toEqual(['4 Kiwis'])
+})
+
+describe('Früchte und Glas', () => {
+  it('Obst aus dem Namen zuerst, sonst passend zur Farbe', () => {
+    expect(fruitsOf({ title: 'Ananasmilch', color: 'banane', ingredients: ['1 Dose Ananas', '4 Kugeln Erdbeereis'] })).toEqual(['ananas', 'erdbeere'])
+    expect(fruitsOf({ title: 'Bananen-Smoothie', color: 'banane', ingredients: ['1 Banane', '1 Apfel', '100 ml Orangensaft'] })).toEqual([
+      'banane',
+      'apfel',
+      'orange',
+    ])
+    expect(fruitsOf({ title: 'Schulstart', color: 'heidelbeere', ingredients: ['1 Banane', 'Heidelbeeren'] })).toEqual(['heidelbeere', 'banane'])
+    expect(fruitsOf({ title: 'Test', color: 'gruen', ingredients: ['Milch'] })).toEqual(['kiwi'])
+  })
+  it('jede Zutat hat ihre Farbe', () => {
+    expect(layerColor('250 ml Milch')).toBe('var(--sm-milk)')
+    expect(layerColor('4 Kugeln Erdbeereis')).toBe('var(--coral-200)')
+    expect(layerColor('150 g Erdbeeren')).toBe('var(--coral-600)')
+    expect(layerColor('3 Eiswürfel')).toBe('var(--sm-ice)')
+    expect(layerColor('Ingwer')).toBe('var(--sm)')
+  })
+  it('fertig, wenn alles Nötige drin ist', () => {
+    const lines = ['Milch', '1 Banane', 'Heidelbeeren (wenn vorhanden)']
+    expect(isComplete(lines, new Set([0]))).toBe(false)
+    expect(isComplete(lines, new Set([0, 1]))).toBe(true)
+    expect(isComplete([], new Set())).toBe(false)
+  })
 })

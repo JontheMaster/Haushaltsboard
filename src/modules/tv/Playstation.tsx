@@ -23,7 +23,7 @@ type TvCommand = {
   state: { playback?: Playback } | null
 }
 
-/** watch_title: playing = läuft, title_page = Titelseite offen, search = Suche offen, app_only = nur die App, browser = im Browser */
+/** watch_title: playing = läuft, title_page = Titelseite offen, search = Suche offen, app_only = nur die App, browser = Browser ist offen (Seite kann leer sein) */
 export type Playback = 'playing' | 'title_page' | 'search' | 'app_only' | 'browser'
 
 export type TvType = 'playstation' | 'power_on' | 'watch_live' | 'watch_title'
@@ -76,7 +76,8 @@ export async function sendTv(type: TvType, payload?: Record<string, string>): Pr
 
 /**
  * So lange wartet das Board nach dem Abholen auf die Rückmeldung. Der Launcher meldet sich bei watch_live erst,
- * wenn der Stream läuft: Joyn offen ca. 5 s, Joyn geschlossen (Normalfall) ca. 37 s (gemessen 14.12.2026).
+ * wenn der Stream läuft: Joyn offen ca. 10 s, Kaltstart knapp 30 s; Fehler kommen spätestens nach ca. 56 s
+ * (gemessen 28.12.2026). Darum nicht verkürzen.
  */
 const ACK_WAIT_MS = 60_000
 

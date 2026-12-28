@@ -1,11 +1,12 @@
-import { Tv } from 'lucide-react'
+import { ExternalLink, Tv } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Icon } from '../../components/Icon'
+import { useDevice } from '../../lib/device'
 import { berlinDay, berlinHHMM } from '../../lib/time'
 import { Flag } from '../darts/Flag'
 import { WatchPill } from '../tv/WatchPill'
 import { canWatch, gameTitle, goalLines, isOver, isRunning, shortDay, teamName, winner, type Game, type SportTeam } from './logic'
-import { bestProvider, costText, tvOrder, tvProvider } from './providers'
+import { bestProvider, costText, phoneStream, tvOrder, tvProvider } from './providers'
 
 // Bausteine für ein Spiel: groß (Kachel oben, Fenster) und als Zeile (Listen)
 
@@ -35,10 +36,23 @@ export function whenText(g: Game, now: Date): string {
   return g.time_known ? `${name} um ${berlinHHMM(g.start_at)}` : `${name}, Uhrzeit offen`
 }
 
-/** Fernseher-Knopf, ab 30 Min vor Beginn und solange das Spiel läuft */
+/** Fernseher-Knopf, ab 30 Min vor Beginn und solange das Spiel läuft; geht es nur am Handy, dort der Link zum Stream */
 export function GameWatch({ g, now }: { g: Game; now: Date }) {
-  const p = canWatch(g, now) ? tvProvider(g) : null
-  const order = p && tvOrder(g, p, gameTitle(g))
+  const { device } = useDevice()
+  if (!canWatch(g, now)) return null
+  const p = tvProvider(g)
+  const order = p && tvOrder(p, gameTitle(g))
+  const stream = device === 'phone' ? phoneStream(g) : null
+  if (stream) {
+    return (
+      <a className="hb-dart-watch" href={stream} target="_blank" rel="noreferrer" aria-label={`Schau ${gameTitle(g)} am Handy`}>
+        <span className="hb-dart-watch-icon">
+          <Icon icon={ExternalLink} size={14} />
+        </span>
+        <span>Am Handy</span>
+      </a>
+    )
+  }
   if (!order) return null
   return <WatchPill key={`${g.id}-${p.id}`} type={order.type} payload={order.payload} app={order.app} what={gameTitle(g)} />
 }

@@ -1,14 +1,16 @@
-import { Check, ChevronLeft, ChevronRight, Lightbulb, Pencil, Plus, Search, ShoppingCart } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Search, ShoppingCart } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
 import { Sheet } from '../../components/Sheet'
 import { sameFood } from '../../../supabase/functions/_shared/shelfLife'
-import { useImageUrl } from '../meals/recipeStore'
 import { useBring } from '../shopping/useBring'
-import { matches, shopRows, splitLine } from './logic'
+import { Fruit } from './Fruit'
+import { fruitsOf, matches, shopRows } from './logic'
 import { SmoothieEditor } from './SmoothieEditor'
+import { SmoothieImage, SmoothiePage } from './SmoothiePage'
 import { useSmoothies, type Smoothie } from './smoothieStore'
 
 type View = { kind: 'grid' } | { kind: 'page'; id: string } | { kind: 'edit'; id?: string }
@@ -20,9 +22,22 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
   const [query, setQuery] = useState('')
   const [shop, setShop] = useState<Smoothie | null>(null)
   const shown = items.filter((s) => matches(s, query))
+  // zuletzt offene Seite: ihr Bild verwandelt sich beim Öffnen und Schließen von der Karte in die Seite und zurück
+  const [last, setLast] = useState<string | null>(null)
   const go = (v: View) => {
     setView(v)
     window.scrollTo({ top: 0 })
+  }
+  const morph = (v: View, id: string) => {
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setLast(id)
+      return go(v)
+    }
+    flushSync(() => setLast(id))
+    document.startViewTransition(() => {
+      flushSync(() => go(v))
+      if (v.kind === 'grid') document.getElementById(`smoothie-${id}`)?.scrollIntoView({ block: 'nearest' })
+    })
   }
 
   if (view.kind === 'edit') {
@@ -58,7 +73,7 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
   if (view.kind === 'page' && shown.some((s) => s.id === view.id)) {
     return (
       <>
-        <Pager list={shown} startId={view.id} onBack={() => go({ kind: 'grid' })} onEdit={(id) => go({ kind: 'edit', id })} onShop={setShop} />
+        <Pager list={shown} startId={view.id} onBack={(id) => morph({ kind: 'grid' }, id)} onEdit={(id) => go({ kind: 'edit', id })} onShop={setShop} />
         {sheet}
       </>
     )
@@ -97,34 +112,24 @@ export function SmoothieBook({ onBack, showToast }: { onBack: () => void; showTo
         <p className="text-body text-ink-muted">{items.length ? 'Nichts gefunden.' : 'Noch keine Smoothies. Trag oben mit dem Plus den ersten ein.'}</p>
       )}
       <div className="hb-smoothie-grid">
-        {shown.map((s) => (
-          <button key={s.id} type="button" className={`hb-smoothie-card hb-smoothie-${s.color}`} onClick={() => go({ kind: 'page', id: s.id })}>
-            <SmoothieImage smoothie={s} />
-            <span className="hb-smoothie-name">{s.title}</span>
+        {shown.map((s, i) => (
+          <button
+            key={s.id}
+            id={`smoothie-${s.id}`}
+            type="button"
+            className={`hb-smoothie-card hb-smoothie-${s.color}`}
+            style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+            onClick={() => morph({ kind: 'page', id: s.id }, s.id)}
+          >
+            <SmoothieImage smoothie={s} hero={s.id === last} />
+            <span className="hb-smoothie-name">
+              <span className="min-w-0 flex-1">{s.title}</span>
+              {s.image_path && <Fruit id={fruitsOf(s)[0]} size={42} />}
+            </span>
           </button>
         ))}
       </div>
     </div>
-  )
-}
-
-/** Foto oder, wenn keins da ist, ein gezeichnetes Glas in der Farbe des Smoothies */
-function SmoothieImage({ smoothie, large }: { smoothie: Smoothie; large?: boolean }) {
-  const url = useImageUrl(large ? smoothie.image_path : smoothie.thumb_path)
-  return <span className="hb-smoothie-img">{url ? <img src={url} alt="" draggable={false} /> : !smoothie.image_path && <GlassArt />}</span>
-}
-
-function GlassArt() {
-  return (
-    <svg viewBox="0 0 120 80" className="hb-smoothie-art" aria-hidden="true">
-      <path className="is-straw" d="M66 34 76 6l10-3" />
-      <path className="is-drink" d="M42.6 26h34.8l-3.6 42a4 4 0 0 1-4 3.6H50.2a4 4 0 0 1-4-3.6Z" />
-      <ellipse className="is-foam" cx="60" cy="26" rx="17.4" ry="3.6" />
-      <path className="is-glass" d="M41 16h38l-4.6 53a5 5 0 0 1-5 4.6H50.6a5 5 0 0 1-5-4.6Z" />
-      <circle className="is-foam" cx="53" cy="44" r="2.4" />
-      <circle className="is-foam" cx="64" cy="54" r="1.8" />
-      <circle className="is-foam" cx="57" cy="61" r="1.4" />
-    </svg>
   )
 }
 
@@ -138,7 +143,7 @@ function Pager({
 }: {
   list: Smoothie[]
   startId: string
-  onBack: () => void
+  onBack: (id: string) => void
   onEdit: (id: string) => void
   onShop: (s: Smoothie) => void
 }) {
@@ -151,7 +156,7 @@ function Pager({
   )
   const first = useRef(index)
   // beim Öffnen direkt auf der angetippten Seite stehen
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = track.current
     if (el) el.scrollTo({ left: first.current * el.clientWidth, behavior: 'instant' })
   }, [])
@@ -166,7 +171,7 @@ function Pager({
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
         <div className="flex-1">
-          <PageHeader title="Smoothies" onBack={onBack} />
+          <PageHeader title="Smoothies" onBack={() => onBack(list[at].id)} />
         </div>
         <button type="button" className="hb-icon-btn" aria-label={`${list[at].title} bearbeiten`} onClick={() => onEdit(list[at].id)}>
           <Icon icon={Pencil} size={20} />
@@ -182,42 +187,8 @@ function Pager({
         }}
       >
         {list.map((s, i) => (
-          <article key={s.id} className={`hb-smoothie-page hb-smoothie-${s.color}`} aria-label={s.title} inert={i !== at}>
-            {/* nur Nachbarn laden ihr großes Bild */}
-            <SmoothieImage smoothie={s} large={Math.abs(i - at) <= 1} />
-            <div className="hb-smoothie-body">
-              <h3 className="hb-smoothie-title">{s.title}</h3>
-              <ul className="hb-smoothie-ings">
-                {s.ingredients.map((line, k) => {
-                  const { qty, name } = splitLine(line)
-                  return (
-                    <li key={k}>
-                      <b>{qty}</b>
-                      <span>{name}</span>
-                    </li>
-                  )
-                })}
-              </ul>
-              {s.ingredients.length > 0 && (
-                <Button className="hb-smoothie-shop" icon={<Icon icon={ShoppingCart} size={20} />} onClick={() => onShop(s)}>
-                  Auf die Einkaufsliste
-                </Button>
-              )}
-              {s.steps.length > 0 && (
-                <ol className="hb-smoothie-steps">
-                  {s.steps.map((t, k) => (
-                    <li key={k}>{t}</li>
-                  ))}
-                </ol>
-              )}
-              {s.tip && (
-                <p className="hb-smoothie-tip">
-                  <Icon icon={Lightbulb} size={18} />
-                  <span>{s.tip}</span>
-                </p>
-              )}
-            </div>
-          </article>
+          // nur Nachbarn laden ihr großes Bild
+          <SmoothiePage key={s.id} smoothie={s} current={i === at} near={Math.abs(i - at) <= 1} onShop={() => onShop(s)} />
         ))}
       </div>
       {list.length > 1 && (

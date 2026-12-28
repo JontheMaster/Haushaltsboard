@@ -51,6 +51,7 @@
   text-align: left;
   cursor: pointer;
   transition: transform var(--dur-fast) var(--ease-out);
+  animation: hb-sm-rise var(--dur-slow) var(--ease-out) backwards;
 }
 .hb-smoothie-card:active {
   transform: scale(0.97);
@@ -60,6 +61,10 @@
   box-shadow: var(--focus-ring);
 }
 .hb-smoothie-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-3);
   font-family: var(--font-display);
   font-size: 17px;
@@ -68,7 +73,17 @@
   overflow-wrap: break-word;
   hyphens: auto;
 }
+.hb-smoothie-card {
+  position: relative;
+}
+/* Frucht sitzt auf der Kante, damit der Name die volle Breite hat */
+.hb-smoothie-name svg {
+  position: absolute;
+  right: var(--space-3);
+  margin-top: -66px;
+}
 .hb-smoothie-img {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -82,30 +97,6 @@
   object-fit: cover;
   animation: hb-fade-in var(--dur-base) var(--ease-out) both;
 }
-.hb-smoothie-art {
-  height: 88%;
-}
-.hb-smoothie-art .is-drink {
-  fill: var(--sm);
-}
-.hb-smoothie-art .is-foam {
-  fill: var(--sm-soft);
-  opacity: 0.75;
-}
-.hb-smoothie-art .is-glass {
-  fill: none;
-  stroke: var(--sm-ink);
-  stroke-width: 1.75;
-  stroke-linejoin: round;
-}
-.hb-smoothie-art .is-straw {
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Durchblättern: rastet Seite für Seite ein */
 .hb-smoothie-track {
   display: flex;
@@ -120,6 +111,7 @@
   display: none;
 }
 .hb-smoothie-page {
+  position: relative;
   flex: 0 0 calc(100% - 2 * var(--space-4));
   margin: 0 var(--space-4);
   overflow: hidden;
@@ -146,22 +138,66 @@
   color: var(--sm-ink);
   overflow-wrap: break-word;
 }
-.hb-smoothie-ings li {
-  display: grid;
-  grid-template-columns: 84px 1fr;
-  gap: var(--space-2);
+.hb-smoothie-ings li + li {
+  border-top: 1px solid color-mix(in srgb, var(--sm) 35%, transparent);
+}
+.hb-smoothie-ings button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 48px;
   padding: 6px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--sm) 35%, transparent);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font: inherit;
   font-size: 16px;
-  line-height: 24px;
+  line-height: 22px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.hb-smoothie-ings button:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.hb-smoothie-ings button:active .hb-smoothie-mark {
+  transform: scale(0.85);
 }
 .hb-smoothie-ings b {
-  font-weight: 650;
+  font-weight: 700;
   color: var(--sm-ink);
-  font-variant-numeric: tabular-nums;
 }
-.hb-smoothie-shop {
-  align-self: flex-start;
+.hb-smoothie-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.hb-smoothie-mark > i {
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-full);
+  border: 1px solid color-mix(in srgb, var(--sm-ink) 35%, transparent);
+}
+.hb-smoothie-check {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background: var(--sm-ink);
+  color: var(--sm-soft);
+  animation: hb-sm-pop var(--dur-base) var(--ease-spring) both;
+}
+.hb-smoothie-ready {
+  display: inline-block;
+  font-weight: 700;
+  color: var(--sm-ink);
+  animation: hb-fade-in var(--dur-slow) var(--ease-out) 2.1s both;
 }
 .hb-smoothie-steps {
   display: flex;
@@ -204,8 +240,294 @@
   flex: none;
   color: var(--sm-ink);
 }
+
+/* Farben, die auf jeder Smoothie-Farbe funktionieren */
+.hb-smoothie-page,
+.hb-smoothie-card {
+  --sm-milk: var(--honey-200);
+  --sm-ice: color-mix(in srgb, var(--pine-200) 45%, transparent);
+}
+:root:not([data-theme='dark']) .hb-smoothie-page {
+  --sm-milk: var(--surface-raised);
+}
+
+/* Unterkante des Bildes ist die Oberfläche des Smoothies; schwappt, wenn die Seite aufgeht */
+.hb-smoothie-wave {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 200%;
+  height: 14px;
+}
+.hb-smoothie-page .hb-smoothie-wave {
+  height: 26px;
+}
+.hb-smoothie-wave path {
+  fill: var(--sm-soft);
+}
+.hb-smoothie-page.is-current .hb-smoothie-wave {
+  animation: hb-sm-slosh 2.6s var(--ease-out) both;
+}
+.hb-smoothie-still {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+.hb-smoothie-still svg {
+  width: 34%;
+  height: auto;
+}
+.hb-smoothie-still svg:first-child {
+  margin-right: -7%;
+  transform: rotate(-16deg) translateY(12%);
+}
+.hb-smoothie-still svg:nth-child(2) {
+  z-index: 1;
+  width: 44%;
+}
+.hb-smoothie-still svg:last-child {
+  margin-left: -7%;
+  transform: rotate(18deg) translateY(14%);
+}
+
+/* Früchte plumpsen auf die Oberfläche */
+.hb-smoothie-fruits {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  height: 0;
+  padding-left: var(--space-4);
+  pointer-events: none;
+}
+.hb-smoothie-fruits svg {
+  width: 46px;
+  height: 46px;
+  margin-bottom: -6px;
+  opacity: 0;
+}
+.hb-smoothie-fruits svg:first-child {
+  width: 60px;
+  height: 60px;
+}
+.hb-smoothie-page.is-current .hb-smoothie-fruits svg {
+  animation: hb-sm-plop 900ms var(--ease-spring) 150ms both;
+}
+.hb-smoothie-page.is-current .hb-smoothie-fruits svg:nth-child(2) {
+  animation-delay: 290ms;
+}
+.hb-smoothie-page.is-current .hb-smoothie-fruits svg:nth-child(3) {
+  animation-delay: 430ms;
+}
+
+/* Glas: füllt sich mit jeder angetippten Zutat, dann wird gemixt */
+.hb-mix {
+  position: relative;
+  flex: none;
+  width: 84px;
+  transform-origin: 50% 100%;
+}
+.hb-mix-glass {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.hb-mix-back {
+  fill: color-mix(in srgb, var(--surface-raised) 55%, transparent);
+}
+.hb-mix-rim {
+  fill: none;
+  stroke: var(--sm-ink);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+}
+.hb-mix-shine {
+  fill: none;
+  stroke: var(--surface-raised);
+  stroke-width: 3;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+.hb-mix-layer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hb-sm-fill var(--dur-slow) var(--ease-spring) 260ms both;
+}
+.hb-mix-drop {
+  opacity: 0;
+  animation: hb-sm-drop 320ms ease-in;
+}
+.hb-mix-drink {
+  opacity: 0;
+}
+.hb-mix-drink rect {
+  fill: var(--sm);
+}
+.hb-mix-foam {
+  fill: var(--sm-soft);
+  opacity: 0.85;
+}
+.hb-mix-swirl path {
+  fill: none;
+  stroke: var(--sm-soft);
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.hb-mix-straw {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.hb-mix-fruit {
+  position: absolute;
+  top: 8%;
+  left: -8%;
+  width: 40%;
+  height: auto;
+  opacity: 0;
+}
+.hb-mix.is-mixed {
+  animation: hb-sm-shake 160ms linear 700ms 8;
+}
+.hb-mix.is-mixed .hb-mix-drink {
+  animation: hb-sm-show 900ms linear 800ms both;
+}
+.hb-mix.is-mixed .hb-mix-swirl {
+  animation: hb-sm-swirl 1.7s cubic-bezier(0.3, 0, 0.3, 1) 700ms both;
+}
+.hb-mix.is-mixed .hb-mix-straw {
+  animation: hb-sm-straw var(--dur-slow) var(--ease-spring) 2.1s both;
+}
+.hb-mix.is-mixed .hb-mix-fruit {
+  animation: hb-sm-pop var(--dur-slow) var(--ease-spring) 2.3s both;
+}
+
+@keyframes hb-sm-show {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hb-sm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes hb-sm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hb-sm-slosh {
+  0% {
+    transform: translateX(-25%) scaleY(1.9);
+  }
+  45% {
+    transform: translateX(-12.5%) scaleY(1.4);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hb-sm-plop {
+  0% {
+    opacity: 0;
+    transform: translateY(-150px) rotate(-50deg);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hb-sm-fill {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes hb-sm-drop {
+  0% {
+    opacity: 1;
+    transform: translateY(-46px);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+@keyframes hb-sm-shake {
+  25% {
+    transform: rotate(-2.5deg) translateX(-1px);
+  }
+  75% {
+    transform: rotate(2.5deg) translateX(1px);
+  }
+}
+@keyframes hb-sm-swirl {
+  from {
+    transform: translateX(-36px);
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+@keyframes hb-sm-straw {
+  from {
+    opacity: 0;
+    transform: translateY(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+::view-transition-group(smoothie-hero) {
+  animation-duration: var(--dur-slow);
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hb-smoothie-img img {
+  .hb-smoothie-card,
+  .hb-smoothie-img img,
+  .hb-smoothie-check,
+  .hb-smoothie-page.is-current .hb-smoothie-wave,
+  .hb-mix-layer,
+  .hb-mix-drop,
+  .hb-mix.is-mixed,
+  .hb-mix.is-mixed .hb-mix-swirl {
     animation: none;
+  }
+  .hb-smoothie-ready,
+  .hb-smoothie-page.is-current .hb-smoothie-fruits svg,
+  .hb-mix.is-mixed .hb-mix-drink,
+  .hb-mix.is-mixed .hb-mix-straw,
+  .hb-mix.is-mixed .hb-mix-fruit {
+    opacity: 1;
+    animation: none;
+  }
+  .hb-mix-swirl {
+    display: none;
   }
 }

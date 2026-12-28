@@ -67,3 +67,54 @@ export const toLines = (text: string, numbered = false) =>
     .split('\n')
     .map((l) => (numbered ? l.replace(/^\s*\d+[.)]\s+/, '') : l).trim())
     .filter(Boolean)
+
+export type FruitId = 'banane' | 'erdbeere' | 'kiwi' | 'mango' | 'ananas' | 'heidelbeere' | 'apfel' | 'orange'
+
+// Reihenfolge zählt: „Ananas“ und „Banane“ vor „Apfel“
+const FRUITS: [FruitId, RegExp][] = [
+  ['ananas', /ananas/i],
+  ['banane', /banane/i],
+  ['erdbeere', /erdbeer|himbeer/i],
+  ['heidelbeere', /heidelbeer|blaubeer|brombeer/i],
+  ['kiwi', /kiwi/i],
+  ['mango', /mango|pfirsich/i],
+  ['orange', /orange|mandarine/i],
+  ['apfel', /apfel|äpfel/i],
+]
+const COLOR_FRUIT: Record<SmoothieColor, FruitId> = { banane: 'banane', mango: 'mango', beere: 'erdbeere', gruen: 'kiwi', heidelbeere: 'heidelbeere' }
+
+export const fruitOf = (text: string): FruitId | null => FRUITS.find(([, re]) => re.test(text))?.[0] ?? null
+
+/** Welche Früchte zeigt der Smoothie? Die aus dem Namen zuerst, höchstens drei; ohne Obst passend zur Farbe */
+export function fruitsOf(s: { title: string; color: SmoothieColor; ingredients: string[] }): FruitId[] {
+  const main = COLOR_FRUIT[s.color]
+  const inside = s.ingredients.flatMap((l) => fruitOf(l) ?? [])
+  const list = [fruitOf(s.title), inside.includes(main) ? main : null, ...inside].filter((f): f is FruitId => !!f)
+  return list.length ? [...new Set(list)].slice(0, 3) : [main]
+}
+
+// Farbe der Schicht im Glas (nur Tokens aus dem Design System)
+const LAYERS: [RegExp, string][] = [
+  [/erdbeereis/i, 'var(--coral-200)'],
+  [/vanilleeis|haferflocken/i, 'var(--honey-200)'],
+  [/milch|joghurt|quark|kokos/i, 'var(--sm-milk)'],
+  [/eis(würfel)?$|crushed ice|wasser/i, 'var(--sm-ice)'],
+  [/honig|sirup|zucker/i, 'var(--apricot-400)'],
+  [/zitrone|limette/i, 'var(--moss-400)'],
+  [/ananas/i, 'var(--honey-400)'],
+  [/banane/i, 'var(--honey-600)'],
+  [/erdbeer|himbeer/i, 'var(--coral-600)'],
+  [/heidelbeer|blaubeer|brombeer/i, 'var(--cal-purple)'],
+  [/kiwi|spinat|minze/i, 'var(--cal-lime)'],
+  [/apfel|äpfel/i, 'var(--moss-600)'],
+  [/mango|orange|pfirsich/i, 'var(--apricot-600)'],
+]
+export const layerColor = (line: string): string => LAYERS.find(([re]) => re.test(splitLine(line).name.replace(/\s*\(.*?\)/g, '')))?.[1] ?? 'var(--sm)'
+
+export const isOptional = (line: string) => OPTIONAL.test(line)
+
+/** Ist alles Nötige im Glas? Freiwilliges („wenn vorhanden“) braucht es nicht */
+export function isComplete(lines: string[], done: ReadonlySet<number>): boolean {
+  const need = lines.flatMap((l, i) => (isOptional(l) ? [] : [i]))
+  return need.length ? need.every((i) => done.has(i)) : done.size > 0 && done.size === lines.length
+}

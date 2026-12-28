@@ -24,7 +24,8 @@ export const PROVIDERS: Provider[] = [
   { id: 'prime', name: 'Prime Video', cost: 'dabei', app: 'Prime Video' },
   { id: 'magentasport', name: 'MagentaSport', cost: 'dabei', app: 'MagentaSport' },
   { id: 'magentatv', name: 'MagentaTV', cost: 'extra' },
-  { id: 'sporteurope', name: 'Sporteurope.TV', cost: 'extra', app: 'Sporteurope.TV' },
+  // geht am Fernseher nicht (Launcher 28.12.2026), darum dort nur der Link fürs Handy (GameWatch)
+  { id: 'sporteurope', name: 'Sporteurope.TV', cost: 'extra' },
 ]
 const BY_ID = new Map(PROVIDERS.map((p) => [p.id, p]))
 const RANK = { frei: 0, dabei: 1, extra: 2 }
@@ -41,13 +42,17 @@ export function providersOf(g: Pick<Game, 'broadcasts' | 'watch_choice'>): Provi
 export const bestProvider = (g: Pick<Game, 'broadcasts' | 'watch_choice'>): Provider | null => providersOf(g)[0] ?? null
 export const tvProvider = (g: Pick<Game, 'broadcasts' | 'watch_choice'>): Provider | null => providersOf(g).find((p) => p.app) ?? null
 
+/** Stream fürs Handy, wenn es am Fernseher keine App dafür gibt (Sporteurope.TV) */
+export const phoneStream = (g: Pick<Game, 'broadcasts' | 'watch_choice' | 'stream_url'>): string | null =>
+  !tvProvider(g) && providersOf(g).some((p) => p.id === 'sporteurope') ? g.stream_url : null
+
 export type TvOrder = { type: TvType; payload: Record<string, string>; app: string }
 
 /** Befehl für den Fernseh-Launcher (docs/fernseher-steuerung.md): Sender live über Joyn, sonst App bzw. Seite des Anbieters */
-export function tvOrder(g: Game, p: Provider, title: string): TvOrder | null {
+export function tvOrder(p: Provider, title: string): TvOrder | null {
   if (!p.app) return null
   if (p.app === 'Joyn') return { type: 'watch_live', app: p.app, payload: { provider: 'joyn', channel: p.id, title } }
-  const url = p.id === 'magentasport' ? 'https://www.magentasport.de' : p.id === 'sporteurope' ? (g.stream_url ?? 'https://sporteurope.tv') : null
-  // Prime: für Live-Spiele gibt es keinen festen Link, ohne url öffnet der Launcher die App
+  const url = p.id === 'magentasport' ? 'https://www.magentasport.de' : null
+  // Prime: für Live-Spiele gibt es keinen festen Link, ohne url öffnet der Launcher die Suche mit dem Titel
   return { type: 'watch_title', app: p.app, payload: { provider: p.id, service: p.name, title, kind: 'live', mode: 'play', ...(url ? { url } : {}) } }
 }

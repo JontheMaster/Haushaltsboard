@@ -46,7 +46,7 @@ function useTvPlay(movieId: string | null, service: string | null): Play {
         : pb === 'app_only'
           ? `${app} ist offen, den Titel bitte selbst auswählen.`
           : pb === 'browser'
-            ? 'Der Titel ist im Browser des Fernsehers offen.'
+            ? 'Der Browser am Fernseher ist offen. Bleibt die Seite leer, geht es dort nicht.'
             : undefined
   // Rückmeldung 10 s stehen lassen (Fehler und Hinweise 15 s), dann wieder der Knopf
   useEffect(() => {
