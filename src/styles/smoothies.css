@@ -1,0 +1,211 @@
+/* Smoothie-Bibliothek (src/modules/smoothies), nur am Handy: jede Karte in der Farbe ihres Smoothies */
+.hb-smoothie-banane {
+  --sm: var(--cal-yellow);
+  --sm-soft: var(--cal-yellow-soft);
+  --sm-ink: var(--cal-yellow-ink);
+}
+.hb-smoothie-mango {
+  --sm: var(--cal-orange);
+  --sm-soft: var(--cal-orange-soft);
+  --sm-ink: var(--cal-orange-ink);
+}
+.hb-smoothie-beere {
+  --sm: var(--cal-coral);
+  --sm-soft: var(--cal-coral-soft);
+  --sm-ink: var(--cal-coral-ink);
+}
+.hb-smoothie-gruen {
+  --sm: var(--cal-lime);
+  --sm-soft: var(--cal-lime-soft);
+  --sm-ink: var(--cal-lime-ink);
+}
+.hb-smoothie-heidelbeere {
+  --sm: var(--cal-lilac);
+  --sm-soft: var(--cal-lilac-soft);
+  --sm-ink: var(--cal-lilac-ink);
+}
+.hb-smoothie-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--sm);
+}
+
+.hb-smoothie-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.hb-smoothie-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--sm-soft);
+  box-shadow: var(--shadow-tile);
+  font: inherit;
+  color: var(--sm-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.hb-smoothie-card:active {
+  transform: scale(0.97);
+}
+.hb-smoothie-card:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+.hb-smoothie-name {
+  padding: var(--space-3);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 650;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.hb-smoothie-img {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--sm) 22%, var(--sm-soft));
+}
+.hb-smoothie-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: hb-fade-in var(--dur-base) var(--ease-out) both;
+}
+.hb-smoothie-art {
+  height: 88%;
+}
+.hb-smoothie-art .is-drink {
+  fill: var(--sm);
+}
+.hb-smoothie-art .is-foam {
+  fill: var(--sm-soft);
+  opacity: 0.75;
+}
+.hb-smoothie-art .is-glass {
+  fill: none;
+  stroke: var(--sm-ink);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+.hb-smoothie-art .is-straw {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Durchblättern: rastet Seite für Seite ein */
+.hb-smoothie-track {
+  display: flex;
+  align-items: flex-start;
+  margin: 0 calc(var(--space-4) * -1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.hb-smoothie-track::-webkit-scrollbar {
+  display: none;
+}
+.hb-smoothie-page {
+  flex: 0 0 calc(100% - 2 * var(--space-4));
+  margin: 0 var(--space-4);
+  overflow: hidden;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  border-radius: var(--radius-lg);
+  background: var(--sm-soft);
+}
+.hb-smoothie-page .hb-smoothie-img {
+  aspect-ratio: 3 / 2;
+}
+.hb-smoothie-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  color: var(--ink);
+}
+.hb-smoothie-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  color: var(--sm-ink);
+  overflow-wrap: break-word;
+}
+.hb-smoothie-ings li {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: var(--space-2);
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--sm) 35%, transparent);
+  font-size: 16px;
+  line-height: 24px;
+}
+.hb-smoothie-ings b {
+  font-weight: 650;
+  color: var(--sm-ink);
+  font-variant-numeric: tabular-nums;
+}
+.hb-smoothie-shop {
+  align-self: flex-start;
+}
+.hb-smoothie-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  counter-reset: sm;
+}
+.hb-smoothie-steps li {
+  position: relative;
+  padding-left: 40px;
+  font-size: 16px;
+  line-height: 24px;
+  counter-increment: sm;
+}
+.hb-smoothie-steps li::before {
+  content: counter(sm);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--sm) 35%, var(--sm-soft));
+  color: var(--sm-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+.hb-smoothie-tip {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-raised) 65%, transparent);
+  font-size: 14px;
+  line-height: 20px;
+}
+.hb-smoothie-tip svg {
+  flex: none;
+  color: var(--sm-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb-smoothie-img img {
+    animation: none;
+  }
+}

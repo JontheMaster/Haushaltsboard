@@ -128,6 +128,8 @@ export function useBring() {
       setItems((cur) => [...list.filter((n) => !cur?.some((i) => i.name === n.name)), ...(cur ?? [])])
       const { data, error } = await supabase.functions.invoke<BringResponse>('bring', { method: 'POST', body: { action: 'addMany', items: list } })
       apply(data, error)
+      // hat nicht geklappt: wieder herausnehmen (nur die eben eingesetzten Objekte), sonst sähe es aus, als stünden sie drauf
+      if (error) setItems((cur) => cur?.filter((i) => !list.includes(i)) ?? null)
       return !error
     },
     [apply],

@@ -861,6 +861,41 @@ export type Database = {
         Update: { done_on?: string }
         Relationships: [Rel<'habit_log_habit_id_fkey', 'habit_id', 'habits'>]
       }
+      smoothies: {
+        Row: {
+          id: string
+          title: string
+          color: 'banane' | 'mango' | 'beere' | 'gruen' | 'heidelbeere'
+          ingredients: string[]
+          steps: string[]
+          tip: string | null
+          image_path: string | null
+          thumb_path: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          title: string
+          color?: 'banane' | 'mango' | 'beere' | 'gruen' | 'heidelbeere'
+          ingredients?: string[]
+          steps?: string[]
+          tip?: string | null
+          image_path?: string | null
+          thumb_path?: string | null
+          created_by?: string | null
+        }
+        Update: {
+          title?: string
+          color?: 'banane' | 'mango' | 'beere' | 'gruen' | 'heidelbeere'
+          ingredients?: string[]
+          steps?: string[]
+          tip?: string | null
+          image_path?: string | null
+          thumb_path?: string | null
+        }
+        Relationships: []
+      }
       purchases: {
         Row: {
           id: string

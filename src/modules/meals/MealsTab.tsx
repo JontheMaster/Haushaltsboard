@@ -1,4 +1,4 @@
-import { CalendarPlus, ChefHat, Plus, UtensilsCrossed } from 'lucide-react'
+import { CalendarPlus, ChefHat, CupSoda, Plus, UtensilsCrossed } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
@@ -12,8 +12,11 @@ import { RecipeEditor } from './RecipeEditor'
 import { RecipeDice } from './RecipeDice'
 import { RecipeImage, RecipeLibrary } from './RecipeLibrary'
 import { useRecipes, type Recipe } from './recipeStore'
+import { useMembers } from '../../lib/members'
+import { SmoothieBook } from '../smoothies/SmoothieBook'
+import { useEnabledModules } from '../useModules'
 
-type View = { kind: 'list' } | { kind: 'recipe'; id: string } | { kind: 'edit'; id?: string }
+type View = { kind: 'list' } | { kind: 'recipe'; id: string } | { kind: 'edit'; id?: string } | { kind: 'smoothies' }
 
 /** Gemeinsamer Ablauf Einplanen → Einkaufen (Handy und Wand) */
 export function usePlanFlow(showToast: (m: string) => void) {
@@ -78,6 +81,9 @@ export function MealsTab({ showToast }: { showToast: (m: string) => void }) {
   const [view, setView] = useState<View>({ kind: 'list' })
   const { recipes } = useRecipes()
   const flow = usePlanFlow(showToast)
+  // Smoothies: bewusst nur ein kleines Symbol neben „Rezepte“ (Wunsch Jonathan); das Tablet-Konto darf sie nicht lesen (RLS)
+  const smoothies = useEnabledModules()?.has('smoothies') === true
+  const { me } = useMembers()
   const go = (v: View) => {
     setView(v)
     window.scrollTo({ top: 0 })
@@ -88,7 +94,9 @@ export function MealsTab({ showToast }: { showToast: (m: string) => void }) {
 
   return (
     <>
-      {view.kind === 'edit' ? (
+      {view.kind === 'smoothies' ? (
+        <SmoothieBook onBack={() => go({ kind: 'list' })} showToast={showToast} />
+      ) : view.kind === 'edit' ? (
         <RecipeEditor
           key={view.id ?? 'neu'}
           recipe={current}
@@ -123,6 +131,14 @@ export function MealsTab({ showToast }: { showToast: (m: string) => void }) {
           <Planned onOpen={(meal) => flow.setPlan({ meal })} />
           <RecipeLibrary
             onOpen={(r) => openRecipe(r.id)}
+            headerExtra={
+              smoothies &&
+              !me.is_board && (
+                <button type="button" className="hb-icon-btn" aria-label="Smoothies" onClick={() => go({ kind: 'smoothies' })}>
+                  <Icon icon={CupSoda} size={22} />
+                </button>
+              )
+            }
             headerAction={(shown) => <RecipeDice recipes={shown} onPlan={(r) => flow.setPlan({ recipe: r })} />}
             cardAction={(r) => (
               <button type="button" className="hb-icon-btn hb-recipe-plan" aria-label={`${r.title} einplanen`} onClick={() => flow.setPlan({ recipe: r })}>

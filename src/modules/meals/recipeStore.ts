@@ -131,7 +131,7 @@ export async function deleteRecipe(r: Recipe): Promise<boolean> {
 }
 
 /** Bild auf die längere Kante `max` verkleinern, JPEG */
-async function resize(file: Blob, max: number, quality: number): Promise<Blob> {
+export async function resize(file: Blob, max: number, quality: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
   const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')

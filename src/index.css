@@ -17,6 +17,7 @@
 @import './styles/remember.css';
 @import './styles/music.css';
 @import './styles/purchases.css';
+@import './styles/smoothies.css';
 
 @utility shadow-tile {
   box-shadow: var(--shadow-tile);

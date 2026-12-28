@@ -120,7 +120,7 @@ export function RecipeFilters({
 }
 
 /** Rezeptbibliothek am Handy */
-export function RecipeLibrary({ onOpen, cardAction, headerAction }: { onOpen: (r: Recipe) => void; cardAction?: (r: Recipe) => ReactNode; headerAction?: (shown: Recipe[]) => ReactNode }) {
+export function RecipeLibrary({ onOpen, cardAction, headerAction, headerExtra }: { headerExtra?: ReactNode; onOpen: (r: Recipe) => void; cardAction?: (r: Recipe) => ReactNode; headerAction?: (shown: Recipe[]) => ReactNode }) {
   const { recipes, error } = useRecipes()
   const categories = useCategories()
   const filter = useRecipeFilter(recipes)
@@ -130,6 +130,7 @@ export function RecipeLibrary({ onOpen, cardAction, headerAction }: { onOpen: (r
       {/* Kategorien und Vorräte: Alle Funktionen → Essensplan */}
       <div className="flex items-center gap-2">
         <h2 className="flex-1 font-display text-title text-ink">Rezepte</h2>
+        {headerExtra}
         {recipes?.length ? headerAction?.(filter.list) : null}
       </div>
       <RecipeFilters {...filter} categories={categories} />
