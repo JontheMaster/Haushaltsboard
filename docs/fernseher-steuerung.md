@@ -122,3 +122,11 @@ Kommt nur, wenn `next` mit `supports: ['notice', 'notice_wake', 'watch']` gefrag
 ### Startseite: Function `tv-home`
 
 `POST {}` → `{ ok, event: { title, who, start, end, time, day: 'heute' | 'morgen', now } | null, timers: [{ label, started_at, ends_at, end }], series: { title, tmdb_id, poster, backdrop, logo } | null }`. Der Filmabend kommt weiter über `movies` `tonight`. Serie starten: `movies` `{ action: 'play', current: true }`. Aktion `logos` (App-Anmeldung) holt fehlende Schriftzüge von TMDB (`movies.logo_path`).
+
+### Neue YouTube-Videos: Function `tv-videos` (28.12.2026, Launcher offen)
+
+Kanäle in `tv_channels` (in der App unter Alle Funktionen → Fernseher, Start: Simplicissimus und HandOfBlood), Videos in `tv_videos`. Mit dem Token des Launchers:
+
+- `POST {}` → `{ ok, videos: [{ id, channel, title, url, thumb, thumb_large, published_at, until }] }`: pro Kanal höchstens das neueste Video, bis 4 Tage nach dem Erscheinen (`SHOW_DAYS` in `_shared/youtube.ts`), neueste zuerst.
+- `POST { action: 'opened', id }` → über die Karte gestartet, kommt nicht wieder (ein älteres rückt nicht nach).
+- Quelle: YouTube-Feeds ohne Schlüssel. Die Liste ohne Shorts (`playlist_id=UULF…`) ist nicht dokumentiert; fehlt sie, nimmt die Function die normale Kanalliste und lässt Links mit `/shorts/` weg. Nachgesehen wird bei der Abfrage, pro Kanal höchstens alle 30 Min, kein Cron.

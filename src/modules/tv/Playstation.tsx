@@ -8,6 +8,7 @@ import { berlinHHMM, useNow } from '../../lib/time'
 import { setModuleConfig, useEnabledModules, useModuleConfig } from '../useModules'
 import type { Watch } from '../../../supabase/functions/_shared/tvWatch'
 import { Toggle } from '../../components/Toggle'
+import { ChannelSettings } from './Channels'
 
 // PlayStation-Modus (Wunsch Jonathan 14.12.2026, docs/fernseher-steuerung.md): Board legt Befehle ab (RPC tv_request),
 // der Fernseh-Launcher holt sie über die Edge Function `tv` und meldet den Stand zurück (tv_state, Realtime).
@@ -229,6 +230,7 @@ export function TvSettings({ onBack }: { onBack: () => void }) {
         </p>
       </section>
       <NoticeSettings supports={tv?.supports ?? []} />
+      <ChannelSettings />
       {commands.length > 0 && (
         <section className="hb-tile hb-tile-static gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-ink">

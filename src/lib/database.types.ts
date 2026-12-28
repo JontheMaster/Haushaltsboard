@@ -757,6 +757,12 @@ export type Database = {
         Update: { played?: boolean; played_on?: string | null; rating?: 'gut' | 'naja' | null; note?: string | null }
         Relationships: [Rel<'dominion_games_created_by_fkey', 'created_by', 'members'>]
       }
+      tv_channels: {
+        Row: { channel_id: string; name: string; checked_at: string | null; created_at: string }
+        Insert: { channel_id: string; name: string }
+        Update: { name?: string }
+        Relationships: []
+      }
       tv_state: {
         Row: { id: number; playstation: string | null; screen: string | null; foreground: string | null; playstation_since: string | null; updated_at: string; watch: Json | null; supports: string[] }
         Insert: { id?: number }
