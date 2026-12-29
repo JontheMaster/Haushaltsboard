@@ -10,7 +10,7 @@ import {
 } from '../../../supabase/functions/_shared/dartsSport1.ts'
 
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
-const { sessionState, wallSession } = await import('./dartsStore')
+const { roundName, sessionState, wallSession } = await import('./dartsStore')
 
 // Seite von Sport1 am 29.12.2026 um 17:05 Uhr (nur der Teil mit den Ergebnissen): Bunting gegen van Barneveld läuft
 const html = readFileSync('src/modules/darts/sport1.fixture.html', 'utf8')
@@ -100,5 +100,10 @@ describe('Dart von Sport1', () => {
       ['evening', 3],
     ])
     expect(splitWithoutHeadings(TITLE, planned, true)).toBe(planned)
+  })
+  it('zwei Runden an einem Tag: keine Runde nennen', () => {
+    expect(roundName('Tuesday December 29 · Round Three x 4 · Round Four x 2')).toBeNull()
+    expect(roundName('Round Four x 6')).toBe('4. Runde')
+    expect(roundName('Quarter-Finals')).toBe('Viertelfinale')
   })
 })

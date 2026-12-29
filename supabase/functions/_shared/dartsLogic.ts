@@ -102,7 +102,11 @@ export function eventName(title: string): string {
 
 export function roundName(description: string | null): string | null {
   if (!description) return null
-  return ROUNDS.find(([re]) => re.test(description))?.[1] ?? null
+  // „Final“ steckt auch in „Quarter-Final“ und „Semi-Final“
+  const text = description.replace(/\b(quarter|semi)[\s-]*finals?\b/gi, '$1')
+  const found = ROUNDS.filter(([re]) => re.test(text)).map(([, name]) => name)
+  // zwei Runden an einem Tag (29.12.2026: 3. und 4. Runde): welche Session was spielt, steht nirgends sicher, also weglassen
+  return found.length === 1 ? found[0] : null
 }
 
 /**
