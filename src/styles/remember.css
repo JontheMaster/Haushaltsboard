@@ -161,7 +161,7 @@
   background: var(--surface-raised);
 }
 .hb-bought-edit .hb-stepper-value {
-  min-width: 68px;
+  min-width: 80px;
 }
 /* Handy: nur der Haken, damit die Lebensmittel mit ihren Tagen Platz haben */
 @media (max-width: 700px) {

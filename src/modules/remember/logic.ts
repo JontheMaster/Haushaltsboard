@@ -13,6 +13,9 @@ export function freshText(expiresOn: string, today: string): string {
   return `noch ${left} Tage gut`
 }
 
+/** „27.01.“ wie auf der Packung */
+export const packDate = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}.`
+
 /** Muss bald weg: ab dem Tag, an dem auch die Mitteilung kommt */
 export const isDue = (warnOn: string, today: string) => warnOn <= today
 

@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { Sheet } from '../../components/Sheet'
-import { useToday } from '../../lib/time'
+import { addDays, useToday } from '../../lib/time'
 import { iconOf } from '../nfc/nfcStore'
 import { markSeen, setBoughtDays, useBought, type BoughtRow } from './boughtStore'
-import { daysBetween, freshText, runningText, showBought } from './logic'
+import { daysBetween, freshText, packDate, runningText, showBought } from './logic'
 import type { FreshItem } from './rememberStore'
 import { shelfLife, suggestWarnDays } from './shelfLife'
 
@@ -122,12 +122,13 @@ function Name({ row, sub }: { row: BoughtRow; sub?: string }) {
   )
 }
 
-/** Tage mit − und + ändern (sofort sichtbar, gespeichert im Hintergrund); X = keine Tage */
+/** Ablaufdatum mit − und + ändern, bis es zur Packung passt (Wunsch Jonathan 29.12.2026: nicht rechnen müssen; sofort sichtbar, gespeichert im Hintergrund); X = keine Tage */
 function RunningRow({ row, today, onDays }: { row: BoughtRow & { fresh: FreshItem }; today: string; onDays: (days: number | null) => Promise<boolean> }) {
   const saved = daysBetween(row.fresh.started_on, row.fresh.expires_on)
   // eigener Zwischenwert, bis er gespeichert ist (bei schnellem Tippen kommen ältere Stände vom Server dazwischen)
   const [draft, setDraft] = useState<number | null>(null)
   const days = draft ?? saved
+  const until = addDays(row.fresh.started_on, days)
   const step = async (next: number) => {
     setDraft(next)
     if (!(await onDays(next))) setDraft(null)
@@ -137,14 +138,14 @@ function RunningRow({ row, today, onDays }: { row: BoughtRow & { fresh: FreshIte
       <span className="hb-remember-dot">
         <Icon icon={iconOf(row.fresh.icon)} size={20} />
       </span>
-      <Name row={row} sub={draft === null || draft === saved ? freshText(row.fresh.expires_on, today) : undefined} />
+      <Name row={row} sub={freshText(until, today)} />
       <span className="hb-bought-edit">
-        <span className="hb-stepper" role="group" aria-label={`${row.name}: Tage`}>
+        <span className="hb-stepper" role="group" aria-label={`${row.name}: haltbar bis`}>
           <button type="button" className="hb-icon-btn" aria-label="Ein Tag weniger" disabled={days <= 1} onClick={() => step(days - 1)}>
             <Icon icon={Minus} size={18} />
           </button>
           <span className="hb-stepper-value" aria-live="polite">
-            {days} {days === 1 ? 'Tag' : 'Tage'}
+            bis {packDate(until)}
           </span>
           <button type="button" className="hb-icon-btn" aria-label="Ein Tag mehr" disabled={days >= 365} onClick={() => step(days + 1)}>
             <Icon icon={Plus} size={18} />

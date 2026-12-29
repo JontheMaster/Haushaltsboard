@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { freshText, habitDue, isDue, lastText, runningText, showBought } from './logic'
+import { freshText, habitDue, isDue, lastText, packDate, runningText, showBought } from './logic'
 
 const today = '2026-12-31'
 
@@ -31,6 +31,7 @@ describe('Nicht vergessen', () => {
 })
 
 describe('Eingekauft', () => {
+  it('Datum wie auf der Packung', () => expect(packDate('2027-01-27')).toBe('27.01.'))
   const banane = { id: 'a', label: 'Banane', expires_on: '2027-01-05' }
   const eier = { id: 'b', label: 'Eier', expires_on: '2027-01-01' }
   it('nennt jede laufende Haltbarkeit einmal', () => {
