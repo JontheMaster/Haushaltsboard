@@ -581,6 +581,12 @@ export type Database = {
         Update: Partial<Database['public']['Tables']['transit_places']['Insert']>
         Relationships: [Rel<'transit_places_member_id_fkey', 'member_id', 'members'>]
       }
+      transit_skips: {
+        Row: { member_id: string; trip_key: string; title: string; starts_at: string; created_at: string }
+        Insert: { member_id: string; trip_key: string; title: string; starts_at: string }
+        Update: never
+        Relationships: [Rel<'transit_skips_member_id_fkey', 'member_id', 'members'>]
+      }
       transit_prefs: {
         Row: {
           ignore: string[]
@@ -842,6 +848,7 @@ export type Database = {
           warn_on: string
           notified_at: string | null
           gone_at: string | null
+          snoozed_at: string | null
           started_by: string | null
           action_id: string | null
           source: string
@@ -849,7 +856,7 @@ export type Database = {
         }
         // anlegen können nur die Edge Functions `nfc` und `bring`
         Insert: never
-        Update: { gone_at?: string | null }
+        Update: { gone_at?: string | null; snoozed_at?: string | null }
         Relationships: []
       }
       // Einkauf aus Bring!, schreibt nur die Edge Function `bring`

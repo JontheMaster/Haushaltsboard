@@ -2,13 +2,16 @@ import { BellRing, Check, Refrigerator, Repeat, Undo2 } from 'lucide-react'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Icon } from '../../components/Icon'
 import { Sheet } from '../../components/Sheet'
+import { useDevice } from '../../lib/device'
 import { useMembers } from '../../lib/members'
+import { useLongPress } from '../../lib/useLongPress'
 import { iconOf } from '../nfc/nfcStore'
 import { useEnabledModules } from '../useModules'
 import { BoughtCard } from './BoughtCard'
 import { FreshList } from './FreshList'
+import { freshIcon } from './foodIcon'
 import { freshText } from './logic'
-import { logHabit, undoHabit, useDueNow, useRemember, type Habit } from './rememberStore'
+import { logHabit, snoozeFresh, undoHabit, useDueNow, useRemember, type Habit } from './rememberStore'
 
 const UNDO_MS = 5000
 
@@ -19,14 +22,26 @@ const UNDO_MS = 5000
  * - „Mal wieder“: eine Gewohnheit nach der anderen, antippen = gemacht (5 s Rückgängig)
  * - an der Wand beides zugleich: eine gemeinsame Karte (sonst wird die Kopfzeile mit Musik und Timer zu voll), antippen = beide Listen
  * - an der Wand, wenn sonst nichts oben steht: leise, was gerade da oder offen ist
+ * Lebensmittel-Karten lange drücken = einen Tag ausblenden, überall (5 s Rückgängig)
  */
 export function RememberHeader({ variant }: { variant: 'wall' | 'phone' }) {
   const wall = variant === 'wall'
-  const { fresh: all } = useRemember()
-  const { today, fresh, habits } = useDueNow(wall)
+  const { fresh: items } = useRemember()
+  const { today, all, fresh, habits } = useDueNow(wall)
   const { me, byId } = useMembers()
   const [open, setOpen] = useState(false)
   const [done, setDone] = useState<Habit | null>(null)
+  const { showToast } = useDevice()
+
+  // lange drücken: alles, was gerade läuft, meldet sich einen Tag nicht mehr (Wunsch Jonathan 30.12.2026)
+  const press = useLongPress(async () => {
+    const ids = items.map((f) => f.id)
+    if (!(await snoozeFresh(ids, true))) return showToast?.('Ausblenden hat nicht geklappt.')
+    showToast?.('Für einen Tag ausgeblendet', { label: 'Rückgängig', run: () => snoozeFresh(ids, false) })
+  })
+  const openList = () => {
+    if (!press.fired.current) setOpen(true)
+  }
 
   useEffect(() => {
     if (!done) return
@@ -47,7 +62,14 @@ export function RememberHeader({ variant }: { variant: 'wall' | 'phone' }) {
       <BoughtCard />
 
       {both && (
-        <button type="button" className="hb-meal-card hb-fresh-card hb-slot-item" data-kind="meal" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="hb-meal-card hb-fresh-card hb-slot-item"
+          data-kind="meal"
+          onPointerDown={press.onPointerDown}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={openList}
+        >
           <span className="hb-recipe-img hb-meal-card-img hb-remember-img">
             <Icon icon={BellRing} size={24} />
           </span>
@@ -59,9 +81,16 @@ export function RememberHeader({ variant }: { variant: 'wall' | 'phone' }) {
       )}
 
       {!both && !(wall && done) && fresh.length > 0 && (
-        <button type="button" className="hb-meal-card hb-fresh-card hb-slot-item" data-kind="meal" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="hb-meal-card hb-fresh-card hb-slot-item"
+          data-kind="meal"
+          onPointerDown={press.onPointerDown}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={openList}
+        >
           <span className="hb-recipe-img hb-meal-card-img hb-remember-img">
-            <Icon icon={iconOf(fresh[0].icon)} size={24} />
+            <Icon icon={iconOf(freshIcon(fresh[0]))} size={24} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="hb-meal-card-when">{fresh.length === 1 ? `Muss weg, ${freshText(fresh[0].expires_on, today)}` : 'Muss bald weg'}</span>
@@ -99,7 +128,14 @@ export function RememberHeader({ variant }: { variant: 'wall' | 'phone' }) {
       )}
 
       {wall && all.length > 0 && !fresh.length && (
-        <button type="button" className="hb-meal-card hb-fresh-quiet hb-slot-item" data-kind="low" onClick={() => setOpen(true)}>
+        <button
+          type="button"
+          className="hb-meal-card hb-fresh-quiet hb-slot-item"
+          data-kind="low"
+          onPointerDown={press.onPointerDown}
+          onContextMenu={(e) => e.preventDefault()}
+          onClick={openList}
+        >
           <span className="hb-recipe-img hb-meal-card-img hb-remember-img">
             <Icon icon={Refrigerator} size={24} />
           </span>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { freshText, habitDue, isDue, lastText, packDate, runningText, showBought } from './logic'
+import { ICONS } from '../nfc/nfcStore'
+import { foodIcon, freshIcon } from './foodIcon'
+import { freshText, habitDue, isDue, isSnoozed, lastText, packDate, runningText, showBought } from './logic'
 
 const today = '2026-12-31'
 
@@ -43,5 +45,56 @@ describe('Eingekauft', () => {
     expect(showBought([{ fresh: null }])).toBe(false)
     expect(showBought([{ fresh: banane }])).toBe(true)
     expect(showBought([{ fresh: null }, { fresh: null }, { fresh: null }])).toBe(true)
+  })
+})
+
+describe('Karten einen Tag ausblenden', () => {
+  const at = '2026-12-31T19:00:00Z'
+  const later = (h: number) => Date.parse(at) + h * 3_600_000
+  it('bleibt 24 Stunden aus und kommt dann wieder', () => {
+    const due = { snoozed_at: at, warn_on: '2026-12-30' }
+    expect(isSnoozed(due, today, today, later(1))).toBe(true)
+    expect(isSnoozed(due, today, '2027-01-01', later(23))).toBe(true)
+    expect(isSnoozed(due, today, '2027-01-01', later(24))).toBe(false)
+    expect(isSnoozed({ ...due, snoozed_at: null }, null, today, later(1))).toBe(false)
+  })
+  it('„Noch da“ weggedrückt: was am nächsten Tag weg muss, meldet sich trotzdem', () => {
+    const soon = { snoozed_at: at, warn_on: '2027-01-01' }
+    expect(isSnoozed(soon, today, today, later(1))).toBe(true)
+    expect(isSnoozed(soon, today, '2027-01-01', later(10))).toBe(false)
+  })
+})
+
+describe('Symbol zum Lebensmittel', () => {
+  it('erkennt es am Namen', () => {
+    const names = ['Kiwis', 'Brot', 'Baguette', 'Ciabatta', 'Joghurt', 'Joghurt mit Erdbeeren', 'Frischkäse', 'Grapefruit', 'Apfelmus', 'Tomaten']
+    expect(names.map(foodIcon)).toEqual(['Kiwi', 'Bread', 'Baguette', 'Baguette', 'Yogurt', 'Yogurt', 'Cheese', 'Citrus', 'Jar', 'Tomato'])
+    expect(foodIcon('Spülmittel')).toBeNull()
+  })
+  it('jedes Symbol gibt es wirklich', () => {
+    for (const n of [
+      'Heidelbeeren',
+      'Paprika',
+      'Gurke',
+      'Rucola',
+      'Kuchen',
+      'Hackfleisch',
+      'Hähnchen',
+      'Schinken',
+      'Lachs',
+      'Wein',
+      'Suppe',
+      'Birne',
+      'Avocado',
+      'Champignons',
+      'Kartoffeln',
+      'Croissant',
+      'Erdbeeren',
+    ])
+      expect(ICONS[foodIcon(n) ?? ''], n).toBeDefined()
+  })
+  it('lässt selbst gewählte Symbole stehen', () => {
+    expect(freshIcon({ label: 'Kiwis', icon: 'Utensils' })).toBe('Kiwi')
+    expect(freshIcon({ label: 'Kiwis', icon: 'Apple' })).toBe('Apple')
   })
 })

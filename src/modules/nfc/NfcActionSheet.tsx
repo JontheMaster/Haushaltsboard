@@ -8,6 +8,7 @@ import { Toggle } from '../../components/Toggle'
 import { useMembers } from '../../lib/members'
 import type { Json } from '../../lib/database.types'
 import { supabase } from '../../lib/supabase'
+import { foodIcon } from '../remember/foodIcon'
 import { shelfLife, suggestWarnDays } from '../remember/shelfLife'
 import { APP_URL, CATEGORIES, ICONS, NFC_URL, runAction, slugify, TYPES, type NfcAction, type NfcCategory, type NfcType } from './nfcStore'
 import type { RuleOption } from './useChoreRules'
@@ -30,6 +31,8 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
   const [slug, setSlug] = useState(action.slug ?? '')
   const [slugTouched, setSlugTouched] = useState(!isNew)
   const [icon, setIcon] = useState(action.icon ?? 'Nfc')
+  // neue Einträge bekommen das Symbol zum Lebensmittel, bis jemand selbst eins wählt
+  const [iconTouched, setIconTouched] = useState(!isNew)
   const [type, setType] = useState<NfcType>(action.type ?? 'log')
   const [category, setCategory] = useState<NfcCategory>(action.category ?? 'haushalt')
   const [isPrivate, setPrivate] = useState(action.private ?? false)
@@ -56,6 +59,7 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
   function setFood(title: string, state: 'da' | 'offen') {
     setParams((x) => ({ ...x, title, state }))
     if (!daysTouched) applyGuide(shelfLife(title, state)?.days ?? null)
+    if (!iconTouched) setIcon(foodIcon(title) ?? 'Nfc')
   }
   const effectiveSlug = slugTouched ? slug : slugify(label)
 
@@ -166,7 +170,10 @@ export function NfcActionSheet({ action, rules, onClose, onCopy, onDeleted }: Pr
                 aria-pressed={icon === name}
                 aria-label={name}
                 className={`hb-nfc-pick ${icon === name ? 'is-on' : ''}`}
-                onClick={() => setIcon(name)}
+                onClick={() => {
+                  setIcon(name)
+                  setIconTouched(true)
+                }}
               >
                 <Icon icon={I} size={20} />
               </button>

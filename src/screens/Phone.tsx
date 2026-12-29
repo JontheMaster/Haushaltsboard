@@ -24,7 +24,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { Toast } from '../components/Toast'
 import { VisitToggle } from '../components/VisitToggle'
-import { DeviceProvider } from '../lib/device'
+import { DeviceProvider, type ToastAction } from '../lib/device'
 import { supabase } from '../lib/supabase'
 import { shortDate, useNow } from '../lib/time'
 import { describe, wxClass, type Weather } from '../modules/clock-weather/weather'
@@ -114,7 +114,21 @@ export function Phone({ weather }: { weather: Weather | null }) {
   }, [])
   useOpenFilms(showFilms)
   const [toast, setToast] = useState<{ id: number; message: string; action?: { label: string; run: () => void } } | null>(null)
-  const showToast = useCallback((message: string) => setToast({ id: Date.now(), message }), [])
+  const showToast = useCallback(
+    (message: string, action?: ToastAction) =>
+      setToast({
+        id: Date.now(),
+        message,
+        action: action && {
+          label: action.label,
+          run: () => {
+            setToast(null)
+            action.run()
+          },
+        },
+      }),
+    [],
+  )
   // Sticker mit Link (?tap=<slug>): NFC-Tag mit der eigenen Anmeldung auslösen
   useTapFromUrl(showToast)
   const hideToast = useCallback(() => setToast(null), [])

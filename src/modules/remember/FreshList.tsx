@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Icon } from '../../components/Icon'
 import { useToday } from '../../lib/time'
 import { iconOf } from '../nfc/nfcStore'
+import { freshIcon } from './foodIcon'
 import { freshText, isDue } from './logic'
 import { markGone, useRemember } from './rememberStore'
 
@@ -18,7 +19,7 @@ export function FreshList() {
         {fresh.map((f) => (
           <li key={f.id} className={isDue(f.warn_on, today) ? 'is-due' : ''}>
             <span className="hb-remember-dot">
-              <Icon icon={iconOf(f.icon)} size={20} />
+              <Icon icon={iconOf(freshIcon(f))} size={20} />
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
               <b>{f.label}</b>

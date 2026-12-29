@@ -56,9 +56,48 @@ const boardPoller = createPoller<{ stop: Stop; departures: Departure[] }[]>(
   () => 30_000,
 )
 
+// Gerade weggedrückte Wege: gleich ausblenden, bis die Function sie selbst weglässt (merkt sich ihre Einstellungen 30 s)
+const HIDE_LOCAL_MS = 3 * 60_000
+const hidden = new Map<string, number>()
+const skipKey = (memberId: string, key: string) => `${memberId}|${key}`
+
 /** Nächste Wege aller Personen (minütlich neu, nur solange die Seite sichtbar ist) */
 export function usePlans(active = true): PlansResponse | null {
-  return plansPoller.use(active)
+  const data = plansPoller.use(active)
+  if (!data || !hidden.size) return data
+  const plans = data.plans.filter((p) => Date.now() - (hidden.get(skipKey(p.memberId, p.target.key)) ?? 0) > HIDE_LOCAL_MS)
+  return plans.length === data.plans.length ? data : { ...data, plans }
+}
+
+/** Anzeige sofort anpassen, ohne neu zu fragen */
+function showHidden() {
+  const v = plansPoller.get()
+  if (v) plansPoller.set({ ...v })
+}
+
+/** Weg für genau diesen Termin ausblenden, z. B. weil man Auto fährt: keine Karte, keine Mitteilung, überall */
+export async function skipTrip(plan: Plan): Promise<boolean> {
+  const { memberId, target } = plan
+  // Vergangenes gleich mit aufräumen
+  await supabase
+    .from('transit_skips')
+    .delete()
+    .eq('member_id', memberId)
+    .lt('starts_at', new Date(Date.now() - 86_400_000).toISOString())
+  const { error } = await supabase.from('transit_skips').upsert({ member_id: memberId, trip_key: target.key, title: target.title, starts_at: target.start })
+  if (error) return false
+  hidden.set(skipKey(memberId, target.key), Date.now())
+  showHidden()
+  return true
+}
+
+/** Doch mit Öffis */
+export async function unskipTrip(memberId: string, key: string): Promise<boolean> {
+  const { error } = await supabase.from('transit_skips').delete().eq('member_id', memberId).eq('trip_key', key)
+  if (error) return false
+  hidden.delete(skipKey(memberId, key))
+  showHidden()
+  return true
 }
 
 /** Abfahrtstafel der Haltestellen zuhause (alle 30 Sekunden neu) */

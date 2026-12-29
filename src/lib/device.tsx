@@ -22,6 +22,8 @@ export function useMedia(query: string): boolean {
   )
 }
 
+export type ToastAction = { label: string; run: () => void }
+
 type DeviceState = {
   device: Device
   /** Handy: Todo im Bearbeiten-Fenster öffnen */
@@ -32,8 +34,8 @@ type DeviceState = {
   newTodo?: () => void
   /** Handy: zu einem Reiter springen, z. B. „einkauf“ */
   goTab?: (tab: string) => void
-  /** Handy: kurze Bestätigung unten */
-  showToast?: (message: string) => void
+  /** kurze Bestätigung unten, auf Wunsch mit „Rückgängig“ (Handy überall, Wand nur in den Karten der Kopfzeile) */
+  showToast?: (message: string, action?: ToastAction) => void
 }
 
 const DeviceCtx = createContext<DeviceState>({ device: 'wall' })

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { Tables } from '../../lib/database.types'
 import { supabase } from '../../lib/supabase'
 import { addDays, berlinDay, useToday } from '../../lib/time'
+import { foodIcon } from './foodIcon'
 import { useRemember, type FreshItem } from './rememberStore'
 
 // „Eingekauft“: was in Bring! abgehakt wurde und noch nicht abgeglichen ist (schreibt die Edge Function `bring`), live per Realtime
@@ -67,9 +68,9 @@ export async function markSeen(ids: string[]): Promise<boolean> {
 let queue: Promise<unknown> = Promise.resolve()
 
 /** Tage ändern oder starten; null = keine Tage */
-export function setBoughtDays(id: string, days: number | null, warn = 1): Promise<boolean> {
+export function setBoughtDays(id: string, name: string, days: number | null, warn = 1): Promise<boolean> {
   const run = queue.then(async () => {
-    const { error } = await supabase.rpc('bought_set_days', { p_id: id, p_days: days, p_warn: warn, p_icon: 'Utensils' })
+    const { error } = await supabase.rpc('bought_set_days', { p_id: id, p_days: days, p_warn: warn, p_icon: foodIcon(name) ?? 'Utensils' })
     return !error
   })
   queue = run.catch(() => false)

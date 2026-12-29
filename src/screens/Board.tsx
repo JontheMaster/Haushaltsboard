@@ -1,5 +1,5 @@
 import { Image, LogOut } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Toast } from '../components/Toast'
 import { CookMode } from '../modules/meals/CookMode'
 import { Celebration } from '../components/Celebration'
@@ -13,7 +13,7 @@ import { useMixing } from '../modules/smoothies/smoothieStore'
 import { Icon } from '../components/Icon'
 import { HeaderSlot } from '../components/HeaderSlot'
 import { VisitToggle } from '../components/VisitToggle'
-import { useMedia } from '../lib/device'
+import { DeviceProvider, useMedia, type ToastAction } from '../lib/device'
 import { useIdle, useIsNight } from '../lib/idle'
 import { bindFullyMotion, MOTION_EVENT } from '../lib/fully'
 import { useSettings } from '../lib/settings'
@@ -196,8 +196,23 @@ export function Board({ weather }: { weather: Weather | null }) {
     return () => removeEventListener(MOTION_EVENT, onMotion)
   })
 
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
-  const showToast = useCallback((message: string) => setToast({ id: Date.now(), message }), [])
+  const [toast, setToast] = useState<{ id: number; message: string; action?: ToastAction } | null>(null)
+  const showToast = useCallback(
+    (message: string, action?: ToastAction) =>
+      setToast({
+        id: Date.now(),
+        message,
+        action: action && {
+          label: action.label,
+          run: () => {
+            setToast(null)
+            action.run()
+          },
+        },
+      }),
+    [],
+  )
+  const headerDevice = useMemo(() => ({ device: 'wall' as const, showToast }), [showToast])
   // Sticker mit Link (?tap=<slug>): NFC-Tag mit der eigenen Anmeldung auslösen
   useTapFromUrl(showToast)
   // Apple Pay (Stufe 2): kurzer Hinweis bei Haushaltseinkäufen, nie im Besuchsmodus
@@ -289,10 +304,12 @@ export function Board({ weather }: { weather: Weather | null }) {
           </div>
         </div>
         <HeaderSlot>
-          {MODULES.filter((m) => m.Header && enabled?.has(m.id)).map((m) => {
-            const Header = m.Header!
-            return <Header key={m.id} variant="wall" />
-          })}
+          <DeviceProvider value={headerDevice}>
+            {MODULES.filter((m) => m.Header && enabled?.has(m.id)).map((m) => {
+              const Header = m.Header!
+              return <Header key={m.id} variant="wall" />
+            })}
+          </DeviceProvider>
         </HeaderSlot>
       </header>
 
@@ -368,7 +385,7 @@ export function Board({ weather }: { weather: Weather | null }) {
         />
       )}
       <WeekRecap />
-      {toast && <Toast key={toast.id} message={toast.message} onDone={hideToast} />}
+      {toast && <Toast key={toast.id} message={toast.message} action={toast.action} onDone={hideToast} />}
       {/* läuft ein Film oder die Serie: Kino-Bildschirm statt Fotos */}
       {saverOn && (cinema ? <CinemaScreen cinema={cinema} onClose={closeSaver} /> : <Screensaver onClose={closeSaver} weather={weather} />)}
       {nightActive && (

@@ -1,10 +1,12 @@
 import { CircleHelp, Footprints, MapPinned, TrainFront } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { AssignSheet } from './TransitSettings'
 import { Icon } from '../../components/Icon'
+import { useDevice } from '../../lib/device'
 import { useMembers } from '../../lib/members'
 import { berlinDay, berlinTime, useNow } from '../../lib/time'
-import { depRt, hm, usePlans, type Leg, type Plan, type Unknown } from './api'
+import { useLongPress } from '../../lib/useLongPress'
+import { depRt, hm, skipTrip, unskipTrip, usePlans, type Leg, type Plan, type Unknown } from './api'
 
 // Wie lange vorher das Handy den nächsten Weg zeigt (Wand: einstellbar, Standard 30 Min)
 const PHONE_AHEAD_MS = 18 * 60 * 60 * 1000
@@ -71,6 +73,16 @@ function LegRow({ leg }: { leg: Leg }) {
   )
 }
 
+/** Karte lange drücken: diese Verbindung ausblenden, z. B. weil man Auto fährt (Wunsch Jonathan 30.12.2026) */
+function useSkipPress(plan: Plan) {
+  const { showToast } = useDevice()
+  const { onPointerDown } = useLongPress(async () => {
+    if (!(await skipTrip(plan))) return showToast?.('Ausblenden hat nicht geklappt.')
+    showToast?.('Verbindung ausgeblendet', { label: 'Rückgängig', run: () => unskipTrip(plan.memberId, plan.target.key) })
+  })
+  return { onPointerDown, onContextMenu: (e: MouseEvent) => e.preventDefault() }
+}
+
 /**
  * Nächster Weg einer Person: „Los in 12 Min“, Verbindung mit Echtzeit, Ankunft.
  * `wall`: knapper, mit Name der Person; der Termintitel bleibt am Handy (an der Wand nur das Ziel).
@@ -85,6 +97,7 @@ function PhoneTripCard({ plan }: { plan: Plan }) {
   const wall = false
   const now = useNow(15_000)
   const { byId, personKey } = useMembers()
+  const press = useSkipPress(plan)
   const trip = plan.trip
   const person = personKey(plan.memberId)
   const name = byId.get(plan.memberId)?.name ?? ''
@@ -101,8 +114,9 @@ function PhoneTripCard({ plan }: { plan: Plan }) {
 
   return (
     <article
+      {...press}
       className={`hb-trip hb-person-${person} ${wall ? 'is-wall' : ''}`}
-      aria-label={`Weg für ${name} nach ${plan.target.place.name}`}
+      aria-label={`Weg für ${name} nach ${plan.target.place.name}, lange drücken blendet aus`}
     >
       <header className="hb-trip-head">
         <span className="hb-trip-event">
@@ -194,6 +208,7 @@ export function TransitHeader({ variant }: { variant: 'wall' | 'phone' }) {
 function WallTripCard({ plan }: { plan: Plan }) {
   const now = useNow(15_000)
   const { byId, personKey } = useMembers()
+  const press = useSkipPress(plan)
   const trip = plan.trip
   const first = trip?.legs.find((l) => !l.walk)
   const name = byId.get(plan.memberId)?.name ?? ''
@@ -208,9 +223,10 @@ function WallTripCard({ plan }: { plan: Plan }) {
   if (!trip || !first) return null
   return (
     <article
+      {...press}
       data-kind="trip"
       className={`hb-trip hb-trip-wall hb-slot-item hb-person-${personKey(plan.memberId)}`}
-      aria-label={`${name}: los um ${hm(trip.leaveAt)} nach ${plan.target.place.name}`}
+      aria-label={`${name}: los um ${hm(trip.leaveAt)} nach ${plan.target.place.name}, lange drücken blendet aus`}
     >
       <header className="hb-trip-head">
         <span className="hb-trip-event">

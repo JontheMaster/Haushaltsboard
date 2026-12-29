@@ -8,7 +8,7 @@ import { Toggle } from '../../components/Toggle'
 import { useMembers } from '../../lib/members'
 import { supabase } from '../../lib/supabase'
 import { setModuleConfig } from '../useModules'
-import { searchAddress, useTransitConfig, type Stop, type Unknown } from './api'
+import { hm, searchAddress, unskipTrip, useTransitConfig, type Stop, type Unknown } from './api'
 
 export type Place = {
   id: string
@@ -54,16 +54,16 @@ function useTransitData(memberId: string) {
     setPlaces((p.data ?? []) as Place[])
     setPrefs(
       (pr.data as Prefs) ?? {
-          member_id: memberId,
-          show_on_wall: true,
-          push_leave: false,
-          push_leave_min: 10,
-          push_delay: false,
-          ignore: [],
-          leave_time: null,
-          leave_days: [1, 2, 3, 4, 5],
-          home_gap_min: 90,
-        },
+        member_id: memberId,
+        show_on_wall: true,
+        push_leave: false,
+        push_leave_min: 10,
+        push_delay: false,
+        ignore: [],
+        leave_time: null,
+        leave_days: [1, 2, 3, 4, 5],
+        home_gap_min: 90,
+      },
     )
   }, [memberId])
 
@@ -93,21 +93,15 @@ export function TransitSettings({ onBack }: { onBack: () => void }) {
     <div className="flex flex-col gap-4">
       <PageHeader title="Abfahrten" onBack={onBack} />
       <p className="text-body text-ink-muted">
-        Die App schaut in deinen Kalender, erkennt das Ziel und rechnet, wann du los musst – mit Puffer, damit du pünktlich bist.
-        Abfahrten gelten immer ab zuhause.
+        Die App schaut in deinen Kalender, erkennt das Ziel und rechnet, wann du los musst – mit Puffer, damit du pünktlich bist. Abfahrten gelten immer ab
+        zuhause.
       </p>
 
       <Section title="Haltestellen zuhause" hint="Fußweg von der Haustür bis zur Haltestelle">
         {config.stops.map((s, i) => (
           <div key={s.id} className="flex items-center gap-2">
             <span className="flex-1 text-body text-ink">{s.name}</span>
-            <Stepper
-              value={s.walk}
-              unit="Min"
-              min={1}
-              max={40}
-              onChange={(walk) => saveStops(config.stops.map((x, j) => (j === i ? { ...x, walk } : x)))}
-            />
+            <Stepper value={s.walk} unit="Min" min={1} max={40} onChange={(walk) => saveStops(config.stops.map((x, j) => (j === i ? { ...x, walk } : x)))} />
           </div>
         ))}
       </Section>
@@ -134,7 +128,10 @@ export function TransitSettings({ onBack }: { onBack: () => void }) {
             </span>
           </button>
         ))}
-        <Button icon={<Icon icon={Plus} size={20} />} onClick={() => setEditPlace({ member_id: me.id, keywords: [], weekdays: [], buffer_min: 10, transit: true })}>
+        <Button
+          icon={<Icon icon={Plus} size={20} />}
+          onClick={() => setEditPlace({ member_id: me.id, keywords: [], weekdays: [], buffer_min: 10, transit: true })}
+        >
           Ziel hinzufügen
         </Button>
       </Section>
@@ -204,13 +201,20 @@ export function TransitSettings({ onBack }: { onBack: () => void }) {
           {prefs.ignore.map((t) => (
             <div key={t} className="flex items-center gap-2">
               <span className="flex-1 text-body text-ink">{t}</span>
-              <button type="button" className="hb-icon-btn" aria-label={`${t} wieder berücksichtigen`} onClick={() => savePrefs({ ignore: prefs.ignore.filter((x) => x !== t) })}>
+              <button
+                type="button"
+                className="hb-icon-btn"
+                aria-label={`${t} wieder berücksichtigen`}
+                onClick={() => savePrefs({ ignore: prefs.ignore.filter((x) => x !== t) })}
+              >
                 <Icon icon={X} size={18} />
               </button>
             </div>
           ))}
         </Section>
       )}
+
+      <SkippedTrips memberId={me.id} />
 
       {editPlace && (
         <PlaceSheet
@@ -223,6 +227,42 @@ export function TransitSettings({ onBack }: { onBack: () => void }) {
         />
       )}
     </div>
+  )
+}
+
+/** Mit langem Druck ausgeblendete Verbindungen, solange der Termin noch kommt */
+function SkippedTrips({ memberId }: { memberId: string }) {
+  const [rows, setRows] = useState<{ trip_key: string; title: string; starts_at: string }[]>([])
+  useEffect(() => {
+    supabase
+      .from('transit_skips')
+      .select('trip_key, title, starts_at')
+      .eq('member_id', memberId)
+      .gt('starts_at', new Date().toISOString())
+      .order('starts_at')
+      .then(({ data }) => setRows(data ?? []))
+  }, [memberId])
+  if (!rows.length) return null
+  return (
+    <Section title="Ausgeblendete Verbindungen" hint="Karte lange gedrückt, z. B. weil du Auto fährst">
+      {rows.map((r) => (
+        <div key={r.trip_key} className="flex items-center gap-2">
+          <span className="flex-1 text-body text-ink">
+            {hm(r.starts_at)} · {r.title}
+          </span>
+          <button
+            type="button"
+            className="hb-icon-btn"
+            aria-label={`${r.title} wieder zeigen`}
+            onClick={async () => {
+              if (await unskipTrip(memberId, r.trip_key)) setRows((x) => x.filter((y) => y.trip_key !== r.trip_key))
+            }}
+          >
+            <Icon icon={X} size={18} />
+          </button>
+        </div>
+      ))}
+    </Section>
   )
 }
 
@@ -239,7 +279,21 @@ function Section({ title, hint, children }: { title: string; hint?: string; chil
 }
 
 /** Zahl mit Minus und Plus (große Tippflächen) */
-function Stepper({ value, unit, min, max, step = 1, onChange }: { value: number; unit: string; min: number; max: number; step?: number; onChange: (v: number) => void }) {
+function Stepper({
+  value,
+  unit,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  value: number
+  unit: string
+  min: number
+  max: number
+  step?: number
+  onChange: (v: number) => void
+}) {
   return (
     <span className="hb-stepper">
       <button type="button" aria-label="Weniger" disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>
@@ -414,7 +468,10 @@ export function AssignSheet({ item, onClose }: { item: Unknown; onClose: () => v
   const keyword = item.title.trim().toLowerCase()
 
   async function pick(p: Place) {
-    await supabase.from('transit_places').update({ keywords: [...new Set([...p.keywords, keyword])] }).eq('id', p.id)
+    await supabase
+      .from('transit_places')
+      .update({ keywords: [...new Set([...p.keywords, keyword])] })
+      .eq('id', p.id)
     onClose()
   }
 

@@ -53,3 +53,15 @@ export function runningText(rows: { fresh: { id: string; label: string; expires_
     })
     .join(', ')
 }
+
+/** So lange bleibt eine weggedrückte Karte („Noch da“, „Muss weg“) aus */
+export const SNOOZE_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Gerade ausgeblendet? Einen Tag lang, aber was nur bei „Noch da“ weggedrückt wurde, meldet sich trotzdem,
+ * sobald es wirklich weg muss. `snoozedDay` = Tag (Berlin), an dem gedrückt wurde.
+ */
+export function isSnoozed(f: { snoozed_at: string | null; warn_on: string }, snoozedDay: string | null, today: string, now: number): boolean {
+  if (!f.snoozed_at || !snoozedDay || now - Date.parse(f.snoozed_at) >= SNOOZE_MS) return false
+  return !isDue(f.warn_on, today) || isDue(f.warn_on, snoozedDay)
+}

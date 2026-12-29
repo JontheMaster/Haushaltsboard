@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon'
 import { Sheet } from '../../components/Sheet'
 import { addDays, useToday } from '../../lib/time'
 import { iconOf } from '../nfc/nfcStore'
+import { freshIcon } from './foodIcon'
 import { markSeen, setBoughtDays, useBought, type BoughtRow } from './boughtStore'
 import { daysBetween, freshText, packDate, runningText, showBought } from './logic'
 import type { FreshItem } from './rememberStore'
@@ -50,8 +51,8 @@ function BoughtSheet({ rows, today, onClose }: { rows: BoughtRow[]; today: strin
   const [failed, setFailed] = useState(false)
   const running = rows.filter((r): r is BoughtRow & { fresh: FreshItem } => !!r.fresh)
   const rest = rows.filter((r) => !r.fresh)
-  const change = async (id: string, days: number | null, warn?: number) => {
-    const ok = await setBoughtDays(id, days, warn)
+  const change = async (id: string, name: string, days: number | null, warn?: number) => {
+    const ok = await setBoughtDays(id, name, days, warn)
     setFailed(!ok)
     return ok
   }
@@ -69,7 +70,7 @@ function BoughtSheet({ rows, today, onClose }: { rows: BoughtRow[]; today: strin
           <h3 className="text-label text-ink-muted">Hier laufen Tage</h3>
           <ul className="hb-fresh-list">
             {running.map((r) => (
-              <RunningRow key={r.id} row={r} today={today} onDays={(d) => change(r.id, d)} />
+              <RunningRow key={r.id} row={r} today={today} onDays={(d) => change(r.id, r.name, d)} />
             ))}
           </ul>
         </section>
@@ -87,7 +88,7 @@ function BoughtSheet({ rows, today, onClose }: { rows: BoughtRow[]; today: strin
                     type="button"
                     className="hb-remember-btn"
                     aria-label={`${r.name}: ${days} Tage starten`}
-                    onClick={() => change(r.id, days, suggestWarnDays(days))}
+                    onClick={() => change(r.id, r.name, days, suggestWarnDays(days))}
                   >
                     <Icon icon={CalendarPlus} size={18} />
                     Tage starten
@@ -136,7 +137,7 @@ function RunningRow({ row, today, onDays }: { row: BoughtRow & { fresh: FreshIte
   return (
     <li className="hb-bought-row">
       <span className="hb-remember-dot">
-        <Icon icon={iconOf(row.fresh.icon)} size={20} />
+        <Icon icon={iconOf(freshIcon(row.fresh))} size={20} />
       </span>
       <Name row={row} sub={freshText(until, today)} />
       <span className="hb-bought-edit">

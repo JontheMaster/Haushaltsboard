@@ -417,12 +417,13 @@ function shortLabel(p: any): string {
 
 async function settings() {
   return cached('settings', 30_000, async () => {
-    const [{ data: mod }, { data: places }, { data: prefs }, { data: calendars }, { data: members }] = await Promise.all([
+    const [{ data: mod }, { data: places }, { data: prefs }, { data: calendars }, { data: members }, { data: skips }] = await Promise.all([
       db.from('modules').select('enabled, config').eq('id', 'abfahrten').maybeSingle(),
       db.from('transit_places').select('*'),
       db.from('transit_prefs').select('*'),
       db.from('calendars').select('id, owner'),
       db.from('members').select('id, name, is_board'),
+      db.from('transit_skips').select('member_id, trip_key').gt('starts_at', new Date().toISOString()),
     ])
     const config = (mod?.config ?? {}) as { stops?: Stop[]; wall_minutes?: number }
     return {
@@ -433,6 +434,8 @@ async function settings() {
       prefs: new Map((prefs ?? []).map((p) => [p.member_id, p])),
       ownerOf: new Map((calendars ?? []).map((c) => [c.id, c.owner as string | null])),
       members: (members ?? []).filter((m) => !m.is_board),
+      // Karte lange gedrückt: für diesen Termin kein Weg und keine Mitteilung (z. B. mit dem Auto, 30.12.2026)
+      skips: new Set((skips ?? []).map((x) => `${x.member_id}|${x.trip_key}`)),
     }
   })
 }
@@ -499,7 +502,7 @@ async function candidatesFor(member: string, events: CalendarEvent[], unknown: U
     }
   }
 
-  return out.filter((c) => c.place.transit && !c.sameAsBefore).sort((a, b) => a.target.start.localeCompare(b.target.start))
+  return out.filter((c) => c.place.transit && !c.sameAsBefore && !s.skips.has(`${member}|${c.target.key}`)).sort((a, b) => a.target.start.localeCompare(b.target.start))
 }
 
 // letzter gelungener Weg je Termin, falls die Auskunft kurz ausfällt

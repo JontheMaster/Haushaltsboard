@@ -2,8 +2,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { Tables } from '../../lib/database.types'
 import { useMembers } from '../../lib/members'
 import { supabase } from '../../lib/supabase'
-import { addDays, berlinDay, useToday } from '../../lib/time'
-import { habitDue, isDue } from './logic'
+import { addDays, berlinDay, useNow, useToday } from '../../lib/time'
+import { habitDue, isDue, isSnoozed } from './logic'
 
 // „Nicht vergessen“: ein gemeinsamer Stand pro Gerät, live per Realtime (keine Abfragen im Takt).
 // fresh_items = was da/offen ist (startet ein NFC-Sticker), habits + habit_log = „Mal wieder“.
@@ -26,11 +26,7 @@ async function load() {
     supabase.from('fresh_items').select('*').is('gone_at', null).order('expires_on').order('label'),
     supabase.from('habits').select('*').order('created_at'),
     // längster Abstand ist 60 Tage; älter heißt ohnehin „wieder dran“
-    supabase
-      .from('habit_log')
-      .select('habit_id, done_on')
-      .gte('done_on', addDays(berlinDay(), -120))
-      .order('done_on', { ascending: false }),
+    supabase.from('habit_log').select('habit_id, done_on').gte('done_on', addDays(berlinDay(), -120)).order('done_on', { ascending: false }),
   ])
   if (fresh.error || habits.error || log.error) return
   const last = new Map<string, string>()
@@ -65,9 +61,15 @@ export function useDueNow(wall: boolean) {
   const { fresh, habits } = useRemember()
   const { me } = useMembers()
   const today = useToday()
+  const now = useNow(60_000).getTime()
+  // lange gedrückt = einen Tag lang keine Karte
+  const shown = fresh.filter((f) => !isSnoozed(f, f.snoozed_at && berlinDay(new Date(f.snoozed_at)), today, now))
   return {
     today,
-    fresh: fresh.filter((f) => isDue(f.warn_on, today)),
+    /** alles, was da oder offen und nicht ausgeblendet ist */
+    all: shown,
+    /** davon, was bald weg muss */
+    fresh: shown.filter((f) => isDue(f.warn_on, today)),
     habits: habits.filter((h) => habitDue(h.every_days, h.last, today) && (wall || !h.member || h.member === me.id)),
   }
 }
@@ -76,6 +78,14 @@ export function useDueNow(wall: boolean) {
 export async function markGone(id: string): Promise<boolean> {
   const { error } = await supabase.from('fresh_items').update({ gone_at: new Date().toISOString() }).eq('id', id)
   if (!error) set({ ...state, fresh: state.fresh.filter((f) => f.id !== id) })
+  return !error
+}
+
+/** Karten „Noch da“ / „Muss weg“ für einen Tag ausblenden (überall) bzw. wieder zeigen; die Tage laufen weiter */
+export async function snoozeFresh(ids: string[], on: boolean): Promise<boolean> {
+  const snoozed_at = on ? new Date().toISOString() : null
+  const { error } = await supabase.from('fresh_items').update({ snoozed_at }).in('id', ids)
+  if (!error) set({ ...state, fresh: state.fresh.map((f) => (ids.includes(f.id) ? { ...f, snoozed_at } : f)) })
   return !error
 }
 

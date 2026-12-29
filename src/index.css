@@ -1568,6 +1568,13 @@ button.hb-module-open:active {
   box-shadow: var(--shadow-tile);
   animation: hb-rise var(--dur-slow) var(--ease-out) both;
 }
+/* lange drücken blendet aus: keine Textauswahl, kein Menü */
+.hb-trip,
+.hb-meal-card {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 .hb-trip::before {
   content: "";
   position: absolute;
