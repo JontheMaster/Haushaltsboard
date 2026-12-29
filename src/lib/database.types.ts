@@ -836,6 +836,8 @@ export type Database = {
           icon: string
           state: string
           started_on: string
+          base_days: number | null
+          base_warn: number | null
           expires_on: string
           warn_on: string
           notified_at: string | null
