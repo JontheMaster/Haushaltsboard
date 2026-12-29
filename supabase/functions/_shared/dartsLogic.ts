@@ -10,6 +10,8 @@ export type DartMatch = {
   home_score: number | null
   away_score: number | null
   live?: { home: number; away: number } | null
+  /** Zustand laut Sport1 (29.12.2026); fehlt er, gilt die Zeitgrenze in sessionState */
+  status?: 'plan' | 'live' | 'done'
 }
 export type DartSession = {
   name: 'afternoon' | 'evening'
@@ -143,6 +145,15 @@ export type SessionState = {
  */
 export function sessionState(day: DartDay, s: DartSession, now: Date): SessionState {
   const idle: SessionState = { live: false, now: -1, over: new Set() }
+  // Sport1 weiß, was läuft: nichts schätzen, auch wenn ein Spiel sehr lange dauert (29.12.2026)
+  if (s.matches.length && s.matches.every((m) => m.status)) {
+    const running = s.matches.findIndex((m) => m.status === 'live' && m.home_score === null)
+    if (running >= 0) return { ...idle, live: true, now: running }
+    const next = s.matches.findIndex((m) => m.status === 'plan')
+    // Pause zwischen zwei Spielen: die Session läuft weiter, dran ist das nächste
+    const paused = next > 0 && s.matches.some((m) => m.home_score !== null)
+    return paused ? { ...idle, live: true, now: next } : idle
+  }
   if (!s.start) return idle
   const elapsedMin = (now.getTime() - Date.parse(s.start)) / 60_000
   const first = currentMatch(s)

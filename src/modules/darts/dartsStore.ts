@@ -3,8 +3,8 @@ import { isLive, sessionState, settleByLive, type DartDay, type DartSession } fr
 import { addDays, berlinDay, berlinHHMM, berlinTime } from '../../lib/time'
 import { supabase } from '../../lib/supabase'
 
-// Dart (Wunsch Jonathan 14.12.2026): Spielplan aus darts_days (füllt die Edge Function `darts` von TheSportsDB).
-// Ein gemeinsamer Stand pro Gerät, live per Realtime, keine eigene Abfrage an TheSportsDB aus dem Browser.
+// Dart (Wunsch Jonathan 14.12.2026): Spielplan aus darts_days (füllt die Edge Function `darts`: heute von Sport1, sonst TheSportsDB).
+// Ein gemeinsamer Stand pro Gerät, live per Realtime, keine eigene Abfrage aus dem Browser.
 
 // Stand einer Session und Texte liegen in der gemeinsamen Datei (auch fürs Handy-Widget)
 export * from '../../../supabase/functions/_shared/dartsLogic.ts'
@@ -108,6 +108,8 @@ export function wallSession(days: DartDay[], now: Date): CurrentSession | null {
     const eveningStarted = !!evening?.start && now.getTime() >= Date.parse(evening.start)
     if (afternoon && isWeekend(today) && hour >= AFTERNOON_FROM && (hour < AFTERNOON_TO || (!eveningStarted && isLive(day, afternoon, now))))
       return { day, session: afternoon }
+    // Werktags kommt die Kachel ab 16 Uhr: läuft der Nachmittag noch, steht erst er da, dann der Abend (29.12.2026)
+    if (afternoon && hour >= EVENING_FROM && !eveningStarted && isLive(day, afternoon, now)) return { day, session: afternoon }
     const eveningFrom = afternoon && isWeekend(today) ? AFTERNOON_TO : EVENING_FROM
     if (evening && hour >= eveningFrom && (hour < EVENING_TO || isLive(day, evening, now))) return { day, session: evening }
   }
