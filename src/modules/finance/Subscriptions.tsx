@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { euro, useFinCategories, useFinNames } from './finStore'
 import { monthName } from './Analysis'
 
-type Row = { booked_on: string; counterparty: string; amount: number; category: string }
+type Row = { booked_on: string; counterparty: string; amount: number; category: string; purpose?: string }
 type Period = { label: string; days: number; months: number }
 const PERIODS: Period[] = [
   { label: 'monatlich', days: 30.4, months: 1 },
@@ -49,12 +49,33 @@ function addMonths(d: string, n: number): string {
   return x.toISOString().slice(0, 10)
 }
 
+/** Kategorie, mit der man eine Buchung selbst zum Abo erklärt */
+const SUB_CATEGORY = 'abos'
+const FEE = /auslandseinsatzentgelt/i
+
+/** Auslandsentgelt der Bank zur Zahlung rechnen (Supabase 27,53 € + 0,61 €), sonst wäre es ein eigenes „Abo“ */
+function withFees(all: Row[]): { rows: Row[]; foreign: Set<Row> } {
+  const rows = all.filter((r) => !FEE.test(r.purpose ?? '')).map((r) => ({ ...r }))
+  const foreign = new Set<Row>()
+  for (const fee of all.filter((r) => FEE.test(r.purpose ?? ''))) {
+    const paid = rows
+      .filter((r) => !foreign.has(r) && keyOf(r.counterparty) === keyOf(fee.counterparty) && Math.abs(days(r.booked_on, fee.booked_on)) <= 3 && r.amount < fee.amount)
+      .sort((a, b) => Math.abs(days(a.booked_on, fee.booked_on)) - Math.abs(days(b.booked_on, fee.booked_on)))[0]
+    if (!paid) continue
+    paid.amount = Math.round((paid.amount + fee.amount) * 100) / 100
+    foreign.add(paid)
+  }
+  return { rows, foreign }
+}
+
 /**
  * Wiederkehrende Zahlungen erkennen (Stufe 4): gleiche Gegenpartei, Betrag ±10 % zur vorigen Zahlung,
  * mindestens 3 Mal in ungefähr festem Abstand (monatlich, vierteljährlich, jährlich), zuletzt nicht überfällig.
+ * Selbst als „Abos“ eingetragen (29.12.2026, Wunsch Jonathan): 2 Zahlungen im passenden Abstand reichen.
  * Rechnet im Browser über die Buchungen, die man ohnehin sehen darf (eigene + Haushalt).
  */
-export function detectSubs(rows: Row[], today: string): Sub[] {
+export function detectSubs(all: Row[], today: string): Sub[] {
+  const { rows, foreign } = withFees(all)
   const byKey = new Map<string, Row[]>()
   for (const r of rows) {
     const k = keyOf(r.counterparty)
@@ -63,7 +84,7 @@ export function detectSubs(rows: Row[], today: string): Sub[] {
   }
   const out: Sub[] = []
   for (const [key, list] of byKey) {
-    if (list.length < 3) continue
+    if (list.length < 2) continue
     list.sort((a, b) => a.booked_on.localeCompare(b.booked_on))
     // mehrere Reihen pro Gegenpartei möglich (z. B. zwei Abos beim selben Anbieter)
     const series: Row[][] = []
@@ -76,7 +97,7 @@ export function detectSubs(rows: Row[], today: string): Sub[] {
       else series.push([r])
     }
     series.forEach((s, i) => {
-      if (s.length < 3) return
+      if (s.length < (s.every((r) => r.category === SUB_CATEGORY) ? 2 : 3)) return
       const gaps = s.slice(1).map((r, j) => days(s[j].booked_on, r.booked_on))
       const median = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]
       const period = PERIODS.find((p) => Math.abs(median - p.days) <= p.days * 0.15)
@@ -89,7 +110,10 @@ export function detectSubs(rows: Row[], today: string): Sub[] {
       const amount = -last.amount
       const prev = -s[s.length - 2].amount
       let rise: Sub['rise'] = null
-      if (amount - prev >= 0.5 || (amount > prev && amount - prev >= prev * 0.02)) rise = { by: amount - prev, since: last.booked_on.slice(0, 8) + '01' }
+      // in Fremdwährung schwankt der Betrag mit dem Kurs: erst ab 5 % eine Preiserhöhung
+      const steady = foreign.has(last) && amount - prev < prev * 0.05
+      if (steady) rise = null
+      else if (amount - prev >= 0.5 || (amount > prev && amount - prev >= prev * 0.02)) rise = { by: amount - prev, since: last.booked_on.slice(0, 8) + '01' }
       out.push({
         key: series.length > 1 ? `${key}#${i}` : key,
         name: niceName(last.counterparty),
@@ -115,7 +139,7 @@ function useSubs() {
   const load = useCallback(async () => {
     const since = new Date(Date.now() - 420 * DAY).toISOString().slice(0, 10)
     const [{ data }, { data: m }] = await Promise.all([
-      supabase.from('fin_transactions').select('booked_on, counterparty, amount, category').lt('amount', 0).gte('booked_on', since).order('booked_on').limit(5000),
+      supabase.from('fin_transactions').select('booked_on, counterparty, purpose, amount, category').lt('amount', 0).gte('booked_on', since).order('booked_on').limit(5000),
       supabase.from('fin_sub_marks').select('sub_key, status, todo'),
     ])
     setRows((data as Row[] | null) ?? [])
@@ -153,7 +177,7 @@ export function SubscriptionsCard({ showToast, empty }: { showToast: (m: string)
           <Icon icon={Repeat} size={18} />
           Abos und Fixkosten
         </h3>
-        <p className="text-body text-ink-muted">Noch nichts erkannt. Ein Abo erscheint, sobald es mindestens dreimal im festen Abstand abgebucht wurde.</p>
+        <p className="text-body text-ink-muted">Noch nichts erkannt. Ein Abo erscheint nach drei Abbuchungen im festen Abstand, mit der Kategorie „Abos“ schon nach zwei.</p>
       </section>
     ) : null
   const markOf = (k: string) => marks.find((m) => m.sub_key === k)
@@ -202,7 +226,7 @@ export function SubscriptionsCard({ showToast, empty }: { showToast: (m: string)
         })}
       </ul>
       <p className="text-label text-ink-muted">
-        Erkannt: mindestens 3 Zahlungen im festen Abstand, Betrag ähnlich. Jährliche sind auf den Monat umgerechnet.
+        Erkannt: mindestens 3 Zahlungen im festen Abstand (mit Kategorie „Abos“ 2), Betrag ähnlich. Jährliche sind auf den Monat umgerechnet.
         {hidden.length > 0 && (
           <>
             {' '}
