@@ -323,6 +323,7 @@ export function RadarView({ radar, still, wall }: { radar: Radar; still: boolean
       <div
         ref={track}
         className="hb-radar-track"
+        data-no-swipe
         role="slider"
         aria-label="Zeit"
         aria-valuemin={-60}

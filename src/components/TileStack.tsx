@@ -53,6 +53,8 @@ export function TileStack({ cards, size, delay }: { cards: StackCard[]; size: Ti
   // Wischen nur mit dem Finger: mit der Maus würde es sich mit dem Ziehen von Todos beißen (dort: Leiste unten)
   function onDown(e: ReactPointerEvent) {
     if (e.pointerType === 'mouse' || cards.length < 2) return
+    // Regler in einer Karte (Zeitleiste im Regenradar) ziehen selbst seitlich: dort bleibt die Karte stehen
+    if ((e.target as Element).closest('[data-no-swipe]')) return
     drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, swiping: false }
   }
   function onMove(e: ReactPointerEvent) {
