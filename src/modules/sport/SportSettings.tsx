@@ -22,7 +22,9 @@ const GROUPS: { title: string; items: { key: FollowKey; label: string }[] }[] = 
       { key: 'bb-bayreuth', label: 'medikamente per klick Bayreuth' },
     ],
   },
-  { title: 'WM und EM', items: [{ key: 'turnier', label: 'Alle Spiele zeigen, nicht nur Deutschland' }] },
+  { title: 'Handball', items: [{ key: 'hb-de', label: 'Deutschland bei der WM (Männer)' }] },
+  { title: 'Eishockey', items: [{ key: 'eh-de', label: 'Deutschland bei der WM (Männer)' }] },
+  { title: 'Fußball- und Basketball-Turniere', items: [{ key: 'turnier', label: 'Bei WM und EM alle Spiele zeigen, nicht nur Deutschland' }] },
 ]
 
 /** Alle Funktionen → Sport: wem ihr folgt (gilt für beide und die Wand), Dart, Quellen */
@@ -58,7 +60,7 @@ export function SportSettings({ onBack }: { onBack: () => void }) {
           {g.items.map((i) => (
             <Toggle key={i.key} label={i.label} checked={current.includes(i.key)} onChange={(on) => toggle(i.key, on)} />
           ))}
-          {g.title === 'WM und EM' && <p className="text-label text-ink-muted">Nach dem Einschalten erscheinen die Spiele innerhalb von sechs Stunden.</p>}
+          {g.items[0].key === 'turnier' && <p className="text-label text-ink-muted">Nach dem Einschalten erscheinen die Spiele innerhalb von sechs Stunden.</p>}
         </section>
       ))}
       <section className="hb-tile hb-tile-static gap-3 p-4">
@@ -67,9 +69,9 @@ export function SportSettings({ onBack }: { onBack: () => void }) {
         <p className="text-label text-ink-muted">An der Wand abends ab 16 Uhr, am Wochenende auch nachmittags.</p>
       </section>
       <p className="text-label text-ink-muted">
-        Daten: ESPN (Fußball), 2. Basketball Bundesliga, FIBA, TheSportsDB (Dart), Sender von fussballgucken.info. Fußball und ProA laufen jede Minute mit,
-        Basketball-Länderspiele mit etwa fünf Minuten Verzug. Welcher Sender ein Fußballspiel zeigt, steht oft erst wenige Tage vorher fest. Du kannst ihn im
-        Spiel auch selbst wählen.
+        Daten: ESPN (Fußball), 2. Basketball Bundesliga, FIBA, Wikipedia und Sport1 (Handball und Eishockey), TheSportsDB (Dart), Sender von
+        fussballgucken.info. Fußball, ProA, Handball und Eishockey laufen jede Minute mit, Basketball-Länderspiele mit etwa fünf Minuten Verzug. Welcher Sender
+        ein Fußballspiel zeigt, steht oft erst wenige Tage vorher fest. Du kannst ihn im Spiel auch selbst wählen.
       </p>
     </div>
   )

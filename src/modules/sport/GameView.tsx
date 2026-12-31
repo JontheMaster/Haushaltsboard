@@ -95,7 +95,7 @@ export function BigGame({ g, now, full }: { g: Game; now: Date; full?: boolean }
         {side('home')}
         <span className="hb-sp-mid">
           {scored ? (
-            <span className={`hb-sp-score ${g.sport === 'basketball' ? 'is-long' : ''}`}>
+            <span className={`hb-sp-score ${g.sport === 'basketball' || g.sport === 'handball' ? 'is-long' : ''}`}>
               {/* neuer Stand springt kurz auf */}
               <b key={`h${g.home_score}`}>{g.home_score}</b>
               <i>:</i>
@@ -200,8 +200,19 @@ export function Ball({ sport }: { sport: Game['sport'] }) {
   return (
     <span className={`hb-sp-ball is-${sport}`} aria-hidden="true">
       <svg viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="16" className="hb-sp-ball-body" />
-        {sport === 'basketball' ? (
+        {sport === 'icehockey' ? (
+          <path className="hb-sp-ball-body" d="M4 15.5 V25 C4 29.5, 11 32.5, 20 32.5 S36 29.5, 36 25 V15.5" />
+        ) : (
+          <circle cx="20" cy="20" r="16" className="hb-sp-ball-body" />
+        )}
+        {sport === 'icehockey' ? (
+          <ellipse cx="20" cy="15.5" rx="16" ry="7.5" className="hb-sp-ball-body" />
+        ) : sport === 'handball' ? (
+          <path
+            className="hb-sp-ball-line"
+            d="M20 20 V4 M20 20 L33.5 28.5 M20 20 L6.5 28.5 M27.5 6 C27.5 12, 29.5 15.5, 35.5 17.5 M29.5 32.5 C24.5 29.5, 20.5 30, 16 35.5 M4.5 23.5 C10 20.5, 12.5 16.5, 11 7"
+          />
+        ) : sport === 'basketball' ? (
           <path className="hb-sp-ball-line" d="M4 20 H36 M20 4 V36 M8.5 9 C15 15, 15 25, 8.5 31 M31.5 9 C25 15, 25 25, 31.5 31" />
         ) : (
           <>

@@ -94,7 +94,7 @@ const gamesToday = (data) => (data.sport || []).filter((g) => minsUntil(at(g.sta
 const liveGames = (data) => (fresh(data) ? gamesToday(data).filter((g) => g.state === 'live') : [])
 const nextGames = (data) => gamesToday(data).filter((g) => g.state === 'next' && minsUntil(at(g.startIso)) > 0)
 const doneGames = (data) => gamesToday(data).filter((g) => g.state === 'done')
-const GAME_ICON = { football: 'soccerball', basketball: 'basketball.fill', darts: 'target' }
+const GAME_ICON = { football: 'soccerball', basketball: 'basketball.fill', handball: 'figure.handball', icehockey: 'hockey.puck.fill', darts: 'target' }
 /** „Nürnberg 57:58 Heidelberg“, ohne Stand „Nürnberg – Heidelberg“ */
 const scoreLine = (g) => (g.score ? g.title.replace(' – ', ` ${g.score} `) : g.title)
 /** Uhrzeit der Daten: Das iPhone aktualisiert selten, der Spielstand ist nie sekundengenau */
@@ -1283,6 +1283,12 @@ const THINGS = {
     p.dot(x, y, 3.2, '#FFFFFF')
     p.dot(x, y, 1.1, '#1B1B1D')
   }],
+  iceGoal: [26, (p) => {
+    p.line('M3 0 L3 -14 L23 -14 L23 0', 1.8, '#C8443A')
+    for (let i = 1; i < 5; i++) p.line(`M${3 + i * 4} -13 L${3 + i * 4} -1`, 0.4, '#F1F1EC', 0.5)
+    for (let i = 1; i < 3; i++) p.line(`M4 ${-i * 4.6} L22 ${-i * 4.6}`, 0.4, '#F1F1EC', 0.5)
+    p.round(7 + 9 * rnd(340), -2.4, 5, 2.2, 0.9, '#1B1B1D')
+  }],
   hoop: [22, (p) => {
     p.line('M18 0 L18 -30', 2, '#8A9298')
     p.round(9, -42, 13, 13, 1.4, '#E9EDEA')
@@ -1360,7 +1366,8 @@ function gardenOf(data, sc) {
   const games = liveGames(data)
   const out = []
   if (chores.includes('Trash2') || chores.includes('Recycle')) out.push('bin')
-  if (games.some((g) => g.kind === 'football')) out.push('goal')
+  if (games.some((g) => g.kind === 'football' || g.kind === 'handball')) out.push('goal')
+  if (games.some((g) => g.kind === 'icehockey')) out.push('iceGoal')
   if (games.some((g) => g.kind === 'basketball')) out.push('hoop')
   if (life.bought) out.push('bags')
   if ((life.fresh || []).length) out.push('fresh')

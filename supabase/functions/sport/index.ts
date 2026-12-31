@@ -1,7 +1,7 @@
 // Sport (Wunsch Jonathan 27.12.2026): Spiele der Teams, denen ihr folgt, in sport_games ablegen (Realtime).
-//   POST { action: 'refresh', source: 'espn' | 'proa' | 'fiba' }  Spielplan und Sender, Cron sport-refresh alle 6 Std
+//   POST { action: 'refresh', source: 'espn' | 'proa' | 'fiba' | 'wm' }  Spielplan und Sender, Cron sport-refresh alle 6 Std
 //   POST { action: 'live' }                                       laufende Spiele, Cron sport-live jede Minute (nur wenn eins läuft)
-// Beide mit x-cron-key (push_config.cron_key), verify_jwt aus. Keine Geheimnisse nötig. Quellen stehen in _shared/sport.ts.
+// Beide mit x-cron-key (push_config.cron_key), verify_jwt aus. Keine Geheimnisse nötig. Quellen stehen in _shared/sport.ts und sportWm.ts.
 import { adminClient } from '../_shared/http.ts'
 import {
   channelsOf,
@@ -16,6 +16,7 @@ import {
   tvRowMatches,
   type SportGame,
 } from '../_shared/sport.ts'
+import { fromSport1, parseSport1Teams, parseWiki, plannedGames, WM_EVENTS, withSport1, wmActive, wmPlaying } from '../_shared/sportWm.ts'
 
 const db = adminClient()
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer'
@@ -24,6 +25,7 @@ const TV = 'https://fussballgucken.info'
 const PROA_LIVE = 'https://live.2basketballbundesliga.de/gamesLive.jsn'
 /** laufender und nächster Spieltag; der ganze Saisonplan steht schon in der Tabelle (scripts/proa-spielplan.mjs) */
 const PROA_NEXT = 'https://live.2basketballbundesliga.de/games.jsn'
+const WIKI = 'https://de.wikipedia.org/w/index.php?action=raw&title='
 const DAY = 86_400_000
 /** so lange bleiben vergangene Spiele (letzte Ergebnisse am Handy) */
 const KEEP_DAYS = 10
@@ -146,6 +148,29 @@ async function refresh(source: SportGame['source']) {
     games = [...new Map([...parseProaLive(next), ...parseProaLive(live)].map((g) => [g.id + g.start_at.slice(0, 10), g])).values()].map((g) =>
       withId(g, old),
     )
+  } else if (source === 'wm') {
+    const at = new Date(now)
+    await Promise.all(
+      WM_EVENTS.filter((e) => wmActive(e, at)).map(async (e) => {
+        const [wiki, page] = await Promise.all([getText(WIKI + encodeURIComponent(e.wiki)), wmPlaying(e, at) ? getText(e.sport1) : null])
+        const listed = wiki ? parseWiki(e, wiki) : []
+        // Wikipedia nicht erreichbar: der gespeicherte Plan bleibt stehen
+        if (!wiki && [...old.values()].some((r) => r.league === e.key)) games.push(...[...old.values()].filter((r) => r.league === e.key))
+        else {
+          // solange dort erst ein Teil steht, ergänzt der gemeldete Plan die übrigen Tage
+          const days = new Set(listed.map((g) => g.id))
+          games.push(...listed, ...(listed.length < e.plan.length ? plannedGames(e).filter((g) => !days.has(g.id)) : []))
+          loaded.add(e.key)
+        }
+        const today = (page && parseSport1Teams(page)) || []
+        if (page && !parseSport1Teams(page)) console.error('Sport1: Seite nicht lesbar', e.sport1)
+        for (const x of today) {
+          const g = fromSport1(e, x)
+          if (g && !games.some((o) => o.id === g.id)) games.push({ ...g, round: old.get(g.id)?.round ?? null })
+        }
+        games = games.map((g) => (g.league === e.key ? withSport1(g, today, at) : g))
+      }),
+    )
   } else {
     for (const event of FIBA_EVENTS) {
       const html = await getText(`${FIBA}/${event}/games`)
@@ -160,7 +185,14 @@ async function refresh(source: SportGame['source']) {
   const rows = [...new Map(games.map((g) => [g.id, g])).values()].map((g): Row => {
     const o = old.get(g.id)
     // Basketball hat feste Rechte, Fußball kommt aus der Senderliste (channels unten)
-    const fixed = source === 'proa' ? ['sporteurope'] : source === 'fiba' ? [/Quali/.test(g.comp) ? 'magentasport' : 'prosieben'] : null
+    const fixed =
+      source === 'proa'
+        ? ['sporteurope']
+        : source === 'fiba'
+          ? [/Quali/.test(g.comp) ? 'magentasport' : 'prosieben']
+          : source === 'wm'
+            ? (WM_EVENTS.find((e) => e.key === g.league)?.broadcasts ?? [])
+            : null
     return {
       ...merge(o, g),
       broadcasts: fixed ?? o?.broadcasts ?? [],
@@ -237,6 +269,17 @@ async function live() {
   if (now.getUTCMinutes() % 4 === 0)
     for (const event of new Set(active.filter((r) => r.source === 'fiba').map((r) => r.league)))
       jobs.push(getText(`${FIBA}/${event}/games`).then((h) => (h ? parseFiba(event, h) : [])))
+  for (const e of WM_EVENTS) {
+    const mine = active.filter((r) => r.league === e.key)
+    if (mine.length)
+      jobs.push(
+        getText(e.sport1).then((html) => {
+          const today = html ? parseSport1Teams(html) : null
+          if (html && !today) console.error('Sport1: Seite nicht lesbar', e.sport1)
+          return today ? mine.map((r) => withSport1(r, today, now)) : []
+        }),
+      )
+  }
   const games = (await Promise.all(jobs)).flat()
   const rows = games
     .map((g) => withId(g, old))
@@ -258,7 +301,7 @@ Deno.serve(async (req) => {
   try {
     if (body.action === 'live') return Response.json(await live())
     const source = body.source as SportGame['source']
-    if (body.action === 'refresh' && ['espn', 'proa', 'fiba'].includes(source)) return Response.json(await refresh(source))
+    if (body.action === 'refresh' && ['espn', 'proa', 'fiba', 'wm'].includes(source)) return Response.json(await refresh(source))
     return Response.json({ error: 'Unbekannte Aktion' }, { status: 400 })
   } catch (e) {
     console.error(e)

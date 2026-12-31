@@ -1,7 +1,7 @@
 // Sport (27.12.2026): Spiele aus den Quellen in eine gemeinsame Form bringen. Reine Rechnung (nur sportNames.ts),
 // genutzt von der Function `sport` und von den Tests im Browser-Teil.
 //   Fußball: ESPN (inoffiziell, live) · ProA: 2basketballbundesliga.de (live) · Basketball-Länderspiele: fiba.basketball
-//   Sender (Fußball): fussballgucken.info
+//   Handball- und Eishockey-WM: sportWm.ts · Sender (Fußball): fussballgucken.info
 
 export * from './sportNames.ts'
 import type { FollowKey } from './sportNames.ts'
@@ -14,10 +14,10 @@ export type SportDetails = { goals?: Goal[]; top?: TopScorer[]; shootout?: { hom
 /** pre = kommt noch, in = läuft, post = vorbei, off = verlegt oder abgesagt */
 export type SportGame = {
   id: string
-  source: 'espn' | 'proa' | 'fiba'
+  source: 'espn' | 'proa' | 'fiba' | 'wm'
   /** Kennung bei der Quelle zum Nachladen (ESPN-Liga bzw. FIBA-Turnier) */
   league: string
-  sport: 'football' | 'basketball'
+  sport: 'football' | 'basketball' | 'handball' | 'icehockey'
   comp: string
   round: string | null
   start_at: string
@@ -58,6 +58,7 @@ const NATIONS: Record<string, [string, string]> = {
   JPN: ['Japan', 'jp'], KOR: ['Südkorea', 'kr'], CHN: ['China', 'cn'], PHI: ['Philippinen', 'ph'], IRN: ['Iran', 'ir'], IRI: ['Iran', 'ir'],
   IRQ: ['Irak', 'iq'], KSA: ['Saudi-Arabien', 'sa'], QAT: ['Katar', 'qa'], JOR: ['Jordanien', 'jo'], LBN: ['Libanon', 'lb'],
   UZB: ['Usbekistan', 'uz'], AUS: ['Australien', 'au'], NZL: ['Neuseeland', 'nz'],
+  KUW: ['Kuwait', 'kw'], BHR: ['Bahrain', 'bh'], CUB: ['Kuba', 'cu'], GUI: ['Guinea', 'gn'], GRL: ['Grönland', 'gl'],
 }
 
 /** Vereinsnamen von ESPN (englisch) → wie man sie hier nennt */
@@ -95,6 +96,23 @@ const CLUBS: Record<string, string> = {
 const nation = (code: string, fallback: string): SportTeam => {
   const n = NATIONS[code]
   return { id: code, name: n?.[0] ?? fallback, logo: null, flag: n?.[1] ?? null }
+}
+
+/** andere deutsche Schreibweisen (Wikipedia, Sport1) */
+const NATION_ALIAS: Record<string, string> = {
+  'Vereinigte Staaten': 'USA',
+  'Tschechische Republik': 'Tschechien',
+  'Bosnien und Herzegowina': 'Bosnien',
+  Weißrussland: 'Belarus',
+  'Republik Korea': 'Südkorea',
+  Holland: 'Niederlande',
+  'Färöer-Inseln': 'Färöer',
+}
+/** „Tunesien“ → Land mit Flagge; unbekannte Namen (auch „Sieger VF 1“) bleiben, wie sie sind */
+export function nationByName(name: string): SportTeam {
+  const wanted = NATION_ALIAS[name] ?? name
+  const code = Object.keys(NATIONS).find((k) => NATIONS[k][0] === wanted)
+  return code ? nation(code, wanted) : { id: wanted, name: wanted, logo: null, flag: null }
 }
 
 // ── Fußball (ESPN) ────────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 // Sport: Teams, denen man folgen kann, und kurze Vereinsnamen. Eigene kleine Datei, damit die Function `widget` nicht alle Quellen mitnimmt.
 
 /** Wem man folgen kann; Reihenfolge = Vorrang, wenn mehrere Spiele zugleich laufen */
-export const FOLLOW_KEYS = ['fb-de', 'fb-bayern', 'bb-de', 'bb-nuernberg', 'bb-bayreuth', 'fb-cl-de', 'turnier'] as const
+export const FOLLOW_KEYS = ['fb-de', 'hb-de', 'eh-de', 'fb-bayern', 'bb-de', 'bb-nuernberg', 'bb-bayreuth', 'fb-cl-de', 'turnier'] as const
 export type FollowKey = (typeof FOLLOW_KEYS)[number]
 
 /** ProA: die Vereinsnamen mit Sponsor sind für die Kachel zu lang, dort steht die Stadt */

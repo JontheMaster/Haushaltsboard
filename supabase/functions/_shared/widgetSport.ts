@@ -4,7 +4,7 @@ import { currentMatch, eventName, sessionState, settleByLive, type DartDay } fro
 import { FOLLOW_KEYS, teamName, type FollowKey } from './sportNames.ts'
 
 export type WidgetGame = {
-  kind: 'football' | 'basketball' | 'darts'
+  kind: 'football' | 'basketball' | 'handball' | 'icehockey' | 'darts'
   state: 'live' | 'next' | 'done'
   startIso: string
   /** Beginn „18:30“ */
@@ -23,6 +23,8 @@ export type WidgetGame = {
 
 const TEAMS: Partial<Record<FollowKey, { team: NonNullable<WidgetGame['team']>; name: RegExp }>> = {
   'fb-de': { team: 'de', name: /^deutschland/i },
+  'hb-de': { team: 'de', name: /^deutschland/i },
+  'eh-de': { team: 'de', name: /^deutschland/i },
   'bb-de': { team: 'de', name: /^deutschland/i },
   'fb-bayern': { team: 'bayern', name: /bayern/i },
   'bb-nuernberg': { team: 'nuernberg', name: /nürnberg/i },
@@ -43,7 +45,7 @@ function ourSide(g: Row, follow: string[]): Pick<WidgetGame, 'team' | 'result'> 
 /** Spalten aus sport_games, die hier gebraucht werden */
 type Row = {
   source: string
-  sport: 'football' | 'basketball'
+  sport: 'football' | 'basketball' | 'handball' | 'icehockey'
   comp: string
   home: { id: string; name: string }
   away: { id: string; name: string }

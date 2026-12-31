@@ -113,6 +113,9 @@
 }
 .is-wall .hb-sp-team-name {
   font-size: 13px;
+  /* der Name steht unter dem Stand und darf etwas zur Mitte und zum Rand ragen, sonst bricht „Deutschland“ neben „24:21“ um */
+  width: calc(100% + var(--space-4));
+  max-width: none;
 }
 .hb-sp-team.is-loser .hb-sp-team-name {
   font-weight: 500;

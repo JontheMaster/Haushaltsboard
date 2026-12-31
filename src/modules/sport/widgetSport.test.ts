@@ -60,6 +60,23 @@ const follow = ['bb-nuernberg', 'bb-bayreuth', 'fb-de']
 const now = new Date('2026-12-27T16:00:00Z')
 
 describe('Sport im Widget', () => {
+  it('zeigt Handball und Eishockey mit eigenem Symbol und unserem Team', () => {
+    const now = new Date('2027-01-13T20:00:00Z')
+    const g = game({
+      sport: 'handball',
+      comp: 'Handball-WM',
+      start_at: '2027-01-13T19:30:00Z',
+      follows: ['hb-de'],
+      home: team('GER', 'Deutschland'),
+      away: team('TUN', 'Tunesien'),
+      home_score: 12,
+      away_score: 9,
+      clock: null,
+    })
+    expect(widgetGames([g], ['hb-de'], [], now)[0]).toMatchObject({ kind: 'handball', state: 'live', score: '12:9', team: 'de', result: 'won' })
+    expect(widgetGames([g], ['fb-de'], [], now)).toHaveLength(0)
+  })
+
   it('laufende zuerst, dann kommende, dann Ergebnisse', () => {
     const done = game({
       status: 'post',
